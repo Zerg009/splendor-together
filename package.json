@@ -1,0 +1,24 @@
+{
+  "name": "splendor",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Unofficial fan implementation of Splendor for online play with friends",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "selfplay": "pnpm --filter @splendor/selfplay start"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "tsx": "^4.21.1"
+  }
+}

@@ -1,0 +1,8 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+  - "tools/*"
+
+# esbuild ships a platform binary via a postinstall script; tsx needs it.
+allowBuilds:
+  esbuild: true

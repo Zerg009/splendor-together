@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store
+# server room snapshots
+apps/server/data/
+# raw art originals (optimized output is committed)
+packages/art/raw/
