@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "install-art": "tsx src/install.ts",
+    "check-queue": "tsx src/check-queue.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
