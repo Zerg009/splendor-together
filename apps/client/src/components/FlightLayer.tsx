@@ -4,6 +4,7 @@ import type { PlayerView } from "@splendor/protocol";
 import { type TargetAndTransition, motion } from "motion/react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { AnchorRegistry, Spot } from "../lib/anchors.js";
+import { cardArtUrl } from "../lib/artPack.js";
 import {
   FLIGHT_SECONDS,
   type Flight,
@@ -180,13 +181,27 @@ function FlightBodyView({ body, theme }: { readonly body: FlightBody; readonly t
 
   const card = cardById(body.cardId);
   const frame = theme.tiers[card.tier];
+  const art = cardArtUrl(card);
   return (
     <div
-      className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-lg border-2 shadow-lg"
+      className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-lg border-2 shadow-lg"
       style={{ background: theme.cardFace, borderColor: frame.border }}
     >
-      <GemIcon theme={theme} color={card.bonus} size="42%" />
-      {card.points > 0 && <span className="text-sm font-bold text-stone-700">{card.points}</span>}
+      {/* A card in flight carries its own picture, so you can see *which* card moved. */}
+      {art !== undefined && (
+        <>
+          <img src={art} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-black/40" />
+        </>
+      )}
+      <div className="relative z-[1] flex flex-col items-center gap-1">
+        <GemIcon theme={theme} color={card.bonus} size="42%" />
+        {card.points > 0 && (
+          <span className={`text-sm font-bold ${art === undefined ? "text-stone-700" : "card-ink text-white"}`}>
+            {card.points}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

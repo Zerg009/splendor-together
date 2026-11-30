@@ -12,6 +12,7 @@ import type { PlayerView } from "@splendor/protocol";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
+import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
 import type { ChatLine, GameStore } from "../lib/store.js";
 import {
@@ -39,6 +40,14 @@ type Selection =
   | { readonly kind: "deck"; readonly tier: Tier }
   | { readonly kind: "reserved"; readonly cardId: string }
   | null;
+
+/**
+ * `exactOptionalPropertyTypes` forbids handing an optional prop an explicit `undefined`, so a
+ * card with no illustration has to omit the prop rather than pass nothing to it.
+ */
+function artProp(url: string | undefined): { readonly artUrl?: string } {
+  return url === undefined ? {} : { artUrl: url };
+}
 
 function sameColors(a: readonly GemColor[], b: readonly GemColor[]): boolean {
   if (a.length !== b.length) return false;
@@ -257,6 +266,7 @@ export function Board({
                   compact
                   qualified={qualified}
                   anchor={anchors.noble(id)}
+                  {...artProp(nobleArtUrl(noble))}
                 />
               );
             })}
@@ -290,6 +300,7 @@ export function Board({
                           selected={selection?.kind === "visible" && selection.cardId === cardId}
                           interactive={selectable}
                           shortfall={me !== undefined ? missingGems(card, me) : null}
+                          {...artProp(cardArtUrl(card))}
                           onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
                         />
                       );

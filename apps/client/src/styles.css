@@ -170,3 +170,20 @@ button {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Card stats laid over an illustration.
+   The gradient scrims do most of the work; this is the last few percent of
+   contrast, so a white numeral survives a bright patch of sky and the near-black
+   onyx silhouette stays visible against dark stone.
+   --------------------------------------------------------------------------- */
+
+.card-ink {
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 0.9),
+    0 0 6px rgb(0 0 0 / 0.55);
+}
+
+.card-ink svg {
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.85));
+}

@@ -41,6 +41,7 @@ export function DevCard({
   const frame = theme.tiers[card.tier];
   const dimmed = affordance === "unaffordable" && !selected;
   const anchorRef = useAnchor(anchors.card(card.id));
+  const hasArt = artUrl !== undefined;
 
   return (
     // No `layout` animation here on purpose: it fights the percentage-height + aspect-ratio
@@ -69,27 +70,65 @@ export function DevCard({
           ${interactive ? "hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none" : "cursor-default"}`}
         style={{ background: theme.cardFace, borderColor: frame.border }}
       >
-        {/* Shade rather than fade: lowering the whole card's opacity would let the green felt
-            show through and make it read as broken instead of merely out of reach. Kept light,
-            because it now only appears alongside cards that *are* buyable. */}
-        {dimmed && <div className="pointer-events-none absolute inset-0 z-10 bg-stone-800/25" />}
-        {/* header: the permanent bonus this card grants, and its prestige */}
-        <div className="card-points flex items-start justify-between px-[5cqh] pt-[5cqh]">
-          <GemIcon theme={theme} color={card.bonus} size="1.1em" />
-          {card.points > 0 && <span className="font-bold text-stone-700">{card.points}</span>}
-        </div>
+        {/* The illustration, full bleed behind everything. Dimming an illustrated card is a
+            desaturate rather than an overlay: a 25% scrim is invisible over a dark painting,
+            whereas draining the colour out of it is unmistakable at any card size. */}
+        {hasArt && (
+          <img
+            src={artUrl}
+            alt=""
+            className={`absolute inset-0 h-full w-full object-cover transition
+              ${dimmed ? "grayscale-[0.85] brightness-[0.6]" : ""}`}
+          />
+        )}
 
-        {/* art slot - fills whatever space the header and cost strip leave over */}
-        <div className="relative min-h-0 flex-1">
-          {artUrl !== undefined && (
-            <img src={artUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        {/* Scrims, only over art: the stats need a dark ground to stay legible, and a gradient
+            keeps the painting visible rather than boxing it in the way a solid band would. */}
+        {hasArt && (
+          <>
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[30cqh] bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[42cqh] bg-gradient-to-t from-black/85 via-black/50 to-transparent" />
+          </>
+        )}
+
+        {/* Shade rather than fade on a bare card: lowering the whole card's opacity would let
+            the green felt show through and make it read as broken instead of out of reach. */}
+        {dimmed && !hasArt && <div className="pointer-events-none absolute inset-0 z-10 bg-stone-800/25" />}
+
+        {/* header: the permanent bonus this card grants, and its prestige */}
+        <div
+          className={`card-points relative z-[1] flex items-start justify-between px-[5cqh] pt-[5cqh]
+            ${hasArt ? "card-ink" : ""}`}
+        >
+          {/* Over art the gem sits in a light chip - the same device the printed card uses,
+              and the only thing that keeps the near-black onyx silhouette visible on a dark
+              painting without abandoning the colourblind-safe shapes. */}
+          <span className={hasArt ? "rounded-md bg-white/85 p-[2cqh] leading-none" : "leading-none"}>
+            <GemIcon theme={theme} color={card.bonus} size="1.1em" />
+          </span>
+          {card.points > 0 && (
+            <span className={`font-bold ${hasArt ? "text-white" : "text-stone-700"}`}>{card.points}</span>
           )}
         </div>
 
-        {/* cost strip, on a translucent backdrop so it stays legible over future artwork */}
-        <div className="card-pip flex flex-wrap items-center gap-[2cqh] bg-white/70 px-[4cqh] py-[3cqh]">
+        {/* spacer: the art is absolutely positioned, so this just pushes the cost strip down */}
+        <div className="min-h-0 flex-1" />
+
+        {/* cost strip */}
+        <div
+          className={`card-pip relative z-[1] flex flex-wrap items-center gap-[2cqh] px-[4cqh] py-[3cqh]
+            ${hasArt ? "" : "bg-white/70"}`}
+        >
           {GEM_COLORS.filter((c) => card.cost[c] > 0).map((c) => (
-            <TokenPip key={c} theme={theme} color={c} count={card.cost[c]} size="1.1em" className="text-[1em]" />
+            <TokenPip
+              key={c}
+              theme={theme}
+              color={c}
+              count={card.cost[c]}
+              size="1.1em"
+              className="text-[1em]"
+              tone={hasArt ? "onArt" : "onPaper"}
+            />
           ))}
         </div>
       </button>
