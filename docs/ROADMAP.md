@@ -5,17 +5,25 @@ things decided but not yet built, with enough notes that each one can be started
 
 ## M7 — illustrated card art
 
-The card layout already reserves the slot: `DevCard` takes an `artUrl` prop and renders it
-into a dedicated art region behind a translucent cost strip, so dropping art in needs no
-layout change. What's missing is the images and the `cardId -> url` mapping, which belongs
-in `packages/art` next to `theme-vector`.
+**Everything except the pictures is done and verified** (`904f3fd`). `artKeyFor` in
+`packages/art` groups the 90 cards into fifteen (tier × bonus colour) buckets with three
+variants each — 45 illustrations plus 10 noble portraits — `lib/artPack.ts` resolves a key to a
+bundled URL, `DevCard` and `NobleTile` draw the art full bleed with gradient scrims, and a card
+in flight carries its own picture. Verified live with sample art: card 170×243 at exactly the
+7:10 ratio, no scrolling in either axis, stats legible over a dark painting, and an unaffordable
+illustrated card desaturating rather than taking a scrim it would swallow.
 
-Needed: 90 development-card illustrations + 10 noble portraits, two sizes each (board and
-retina), WebP, plus a generated manifest so a missing or extra file fails the build rather
-than showing a blank card.
+A missing illustration is not an error — that card simply renders bare, as it did before M7 — so
+the pack can land incrementally. Completeness is enforced by `test/artPack.test.ts` instead,
+which fails CI on a half-installed pack, stray files, anything over 80 KB, or a file that is not
+actually WebP.
 
-See "Importing an existing card pack" below for the conversion route if art arrives as a
-vector file.
+**Blocked on image generation credits.** The style was chosen (see `tools/artgen/PROMPTS.md`)
+and the first illustration generated, then Canva returned `quota_exceeded` for both image
+generation *and* design creation — and since generated media has no direct download URL, the
+design step is the only way to get bytes out, so the quota blocks the whole route. Resume when
+credits reset, or generate the images anywhere else: `install-art` matches by filename alone and
+does not care what drew them.
 
 ## Animation pass — **done**
 

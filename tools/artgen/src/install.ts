@@ -1,0 +1,116 @@
+import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { basename, extname, join, resolve } from "node:path";
+import { CARD_ART_KEYS, NOBLE_ART_KEYS } from "@splendor/art";
+import sharp from "sharp";
+
+/**
+ * Turns finished illustrations into the art pack the client ships.
+ *
+ * Deliberately dumb and re-runnable: point it at a folder of images named after art keys
+ * (`t2-ruby-a.jpg`, `charles-v.png`, ...), and it crops each to the card's 7:10 shape, resizes
+ * it to the width the board actually draws, and writes WebP into `apps/client/src/art`.
+ * Whatever produced the source images - this project's generation run, a later redraw, a
+ * replacement for one card that came out badly - is none of its business.
+ *
+ *   pnpm --filter @splendor/artgen install-art <source-dir>
+ *
+ * Source images are matched to destinations by filename alone, and anything whose name is not
+ * a known art key is reported rather than silently dropped, because a typo in a filename would
+ * otherwise show up much later as one blank card in the middle of a game.
+ */
+
+/** The card is 7:10 and the art is full bleed, so everything is cropped to that. */
+const CARD_RATIO = 7 / 10;
+/** Cards draw at roughly 190px on a 1366x768 laptop; 480 covers that at 2.5x. */
+const CARD_WIDTH = 480;
+/**
+ * Noble tiles are small and wide, and the portrait is cropped to the top. A square source is
+ * plenty and keeps these well under the size budget.
+ */
+const NOBLE_WIDTH = 320;
+const QUALITY = 80;
+
+const CLIENT_ART = resolve(import.meta.dirname, "..", "..", "..", "apps", "client", "src", "art");
+const ACCEPTED = new Set([".jpg", ".jpeg", ".png", ".webp"]);
+
+interface Target {
+  readonly folder: "cards" | "nobles";
+  readonly width: number;
+  readonly height: number;
+}
+
+function targetFor(key: string): Target | null {
+  if (CARD_ART_KEYS.includes(key)) {
+    return { folder: "cards", width: CARD_WIDTH, height: Math.round(CARD_WIDTH / CARD_RATIO) };
+  }
+  if (NOBLE_ART_KEYS.includes(key)) {
+    return { folder: "nobles", width: NOBLE_WIDTH, height: Math.round(NOBLE_WIDTH / CARD_RATIO) };
+  }
+  return null;
+}
+
+async function main(): Promise<void> {
+  const sourceDir = process.argv[2];
+  if (sourceDir === undefined) {
+    console.error("usage: install-art <source-dir>");
+    console.error("  source images must be named after their art key, e.g. t2-ruby-a.jpg");
+    process.exitCode = 1;
+    return;
+  }
+
+  const entries = (await readdir(sourceDir)).filter((name) => ACCEPTED.has(extname(name).toLowerCase()));
+  if (entries.length === 0) {
+    console.error(`no images in ${sourceDir}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  await mkdir(join(CLIENT_ART, "cards"), { recursive: true });
+  await mkdir(join(CLIENT_ART, "nobles"), { recursive: true });
+
+  const unknown: string[] = [];
+  const written: string[] = [];
+
+  for (const name of entries) {
+    const key = basename(name, extname(name));
+    const target = targetFor(key);
+    if (target === null) {
+      unknown.push(name);
+      continue;
+    }
+
+    const out = join(CLIENT_ART, target.folder, `${key}.webp`);
+    await sharp(join(sourceDir, name))
+      // `cover` + `attention` keeps the interesting part of a painting when the source is not
+      // already 7:10, rather than lopping off whichever edge happens to come last.
+      .resize(target.width, target.height, { fit: "cover", position: sharp.strategy.attention })
+      .webp({ quality: QUALITY })
+      .toFile(out);
+
+    const { size } = await stat(out);
+    written.push(`${target.folder}/${key}.webp  ${Math.round(size / 1024)} KB`);
+  }
+
+  for (const line of written.sort()) console.log(line);
+  console.log(`\n${written.length} installed into apps/client/src/art`);
+
+  if (unknown.length > 0) {
+    console.error(`\n${unknown.length} file(s) not named after a known art key, ignored:`);
+    for (const name of unknown.sort()) console.error(`  ${name}`);
+    console.error("\nCard keys look like t<tier>-<colour>-<a|b|c>; noble keys are noble ids.");
+    process.exitCode = 1;
+  }
+
+  const missingCards = CARD_ART_KEYS.filter((k) => !written.some((w) => w.includes(`cards/${k}.webp`)));
+  const missingNobles = NOBLE_ART_KEYS.filter((k) => !written.some((w) => w.includes(`nobles/${k}.webp`)));
+  if (missingCards.length > 0 || missingNobles.length > 0) {
+    console.log(`\nstill to draw: ${missingCards.length} card(s), ${missingNobles.length} noble(s)`);
+  }
+}
+
+await main();
+
+/** Exported for the manifest-writing step a future pack may want. */
+export async function writeKeyList(path: string): Promise<void> {
+  await writeFile(path, [...CARD_ART_KEYS, ...NOBLE_ART_KEYS].join("\n"), "utf8");
+}
