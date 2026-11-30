@@ -8,11 +8,13 @@ export function ChatBox({
   mySeat,
   onSend,
   onEmote,
+  className = "h-56",
 }: {
   readonly chat: readonly ChatLine[];
   readonly mySeat: number | null;
   readonly onSend: (text: string) => void;
   readonly onEmote: (emote: string) => void;
+  readonly className?: string;
 }) {
   const [draft, setDraft] = useState("");
 
@@ -23,7 +25,7 @@ export function ChatBox({
   }
 
   return (
-    <div className="flex h-56 flex-col rounded-lg border border-stone-300 bg-white/90">
+    <div className={`flex flex-col rounded-lg border border-stone-300 bg-white/90 ${className}`}>
       <div className="flex-1 overflow-y-auto p-2 text-sm">
         {chat.length === 0 && <p className="text-stone-400">No messages yet.</p>}
         {chat.map((line, i) => (

@@ -55,12 +55,20 @@ function describe(entry: RedactedLogEntry, names: readonly string[]): string | n
   }
 }
 
-export function GameLog({ log, names }: { readonly log: readonly RedactedLogEntry[]; readonly names: readonly string[] }) {
+export function GameLog({
+  log,
+  names,
+  className = "h-48",
+}: {
+  readonly log: readonly RedactedLogEntry[];
+  readonly names: readonly string[];
+  readonly className?: string;
+}) {
   const lines = log.map((entry, i) => ({ key: i, text: describe(entry, names) })).filter((l) => l.text !== null);
   const recent = lines.slice(-30);
 
   return (
-    <div className="flex h-48 flex-col rounded-lg border border-white/10 bg-black/20">
+    <div className={`flex flex-col rounded-lg border border-white/10 bg-black/20 ${className}`}>
       <div className="border-b border-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-white/70">
         Game log
       </div>

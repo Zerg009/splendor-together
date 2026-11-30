@@ -18,7 +18,7 @@ An online multiplayer implementation of Splendor, for playing with friends in ot
 | M4 — UI polish, animations, phone layout | **done** |
 | M5 — lobby, chat, emotes | done early (see below) |
 | M6 — deploy (Pages + Cloudflare Tunnel) | **done** |
-| M7 — illustrated art pack | |
+| M7 — illustrated art pack | card art slot is in place; illustrations pending |
 
 The engine is complete and tested: all four turn actions, gold/joker payment, the 10-token
 discard, blind deck reserves, simultaneous noble choices, the final-round rule and tie-breaks.
@@ -44,6 +44,23 @@ is now idempotent; see `apps/client/src/lib/socket.ts`.
 client just never displayed it until now), card/modal/turn-banner animations via `motion`, a
 responsive layout verified live at 390px width, and an affordability indicator computed for the
 viewing seat regardless of whose turn it is.
+
+**The board fits one screen and explains itself.** It used to stack to ~1100px — unusable on a
+1366×768 laptop, which has about 630px of viewport. Rows now take an equal share of the leftover
+height and cards size themselves from it (`height:100%` + `aspect-ratio`), with card contents
+scaling in container-query units, so there are no fixed card sizes to re-tune. Verified by
+measurement at every size from 1920×1080 down to 768×700: **no scrolling in either axis, and the
+cards centre to the exact pixel** (cards are *larger* than before at 187px on a 1366×768 screen,
+not smaller). Phones below 768px keep readable cards and scroll instead.
+
+A prompt bar above the board says what you can do — *"Your turn — buy a card (3 affordable) ·
+take 2 different gems · reserve a card"* — assembled **only** from `legalActions`, so an action
+the rules don't allow is never offered. When you can't afford anything, buying simply isn't
+mentioned and a hint says why. Cards you can buy glow, cards you merely could afford are ringed
+faintly, and the rest are shaded with a "need ⬟2 ●1" badge. Selecting a card opens an action bar
+showing the exact payment (*"Buy ⬟2 ●1 ★1"*); unavailable actions explain themselves rather than
+vanishing (*"Can't afford this yet"*, *"Reserve full (3)"*). The log and chat moved into a
+drawer — which also, finally, makes **chat work during a game** rather than only in the lobby.
 
 **M6 is live.** The client is deployed and permanently reachable at
 [zerg009.github.io/splendor-together](https://zerg009.github.io/splendor-together/), built and

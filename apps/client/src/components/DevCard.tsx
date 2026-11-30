@@ -1,71 +1,113 @@
 import type { ThemePack } from "@splendor/art";
 import { GEM_COLORS, type Card as EngineCard, type Tier } from "@splendor/engine";
 import { motion } from "motion/react";
+import type { Shortfall } from "../lib/turnPrompt.js";
 import { GemIcon, TokenPip } from "./GemIcon.js";
+
+/**
+ * How a card reads at a glance, Hearthstone-style: what you can buy right now glows, what you
+ * merely could afford is ringed faintly, and what you can't afford is dimmed and can explain
+ * the gap. The states are mutually exclusive and ordered by precedence in `ringFor` below.
+ */
+export type CardAffordance =
+  /** In `legalActions.purchase` - buyable this instant. */
+  | "buyable"
+  /** Affordable, but it isn't your turn (or the rules block it right now). */
+  | "affordable"
+  /** You can't pay for it yet. */
+  | "unaffordable";
+
+function ringFor(affordance: CardAffordance, selected: boolean): string {
+  if (selected) return "ring-4 ring-amber-400 shadow-xl shadow-amber-500/30";
+  if (affordance === "buyable") return "ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/40";
+  if (affordance === "affordable") return "ring-2 ring-emerald-400/40";
+  return "";
+}
 
 export function DevCard({
   card,
   theme,
-  canReserve = false,
-  canBuy = false,
-  affordable = false,
-  onReserve,
-  onBuy,
+  affordance,
+  selected = false,
+  interactive = false,
+  shortfall = null,
+  artUrl,
+  onSelect,
 }: {
   readonly card: EngineCard;
   readonly theme: ThemePack;
-  readonly canReserve?: boolean;
-  readonly canBuy?: boolean;
-  /** Whether the viewing seat could afford this card right now, regardless of whose turn it
-   *  is - lets a player plan ahead while watching an opponent's turn, not just on their own. */
-  readonly affordable?: boolean;
-  readonly onReserve?: () => void;
-  readonly onBuy?: () => void;
+  readonly affordance: CardAffordance;
+  readonly selected?: boolean;
+  /** Whether clicking does anything - i.e. it's your turn and some action applies. */
+  readonly interactive?: boolean;
+  /** What you still lack, shown on hover/selection. Null when you can afford the card. */
+  readonly shortfall?: Shortfall | null;
+  /** Illustration for this card. Not wired yet - the art pack (M7) supplies these later, and
+   *  the layout already reserves the slot so dropping art in needs no further change. */
+  readonly artUrl?: string;
+  readonly onSelect?: () => void;
 }) {
   const frame = theme.tiers[card.tier];
+  const dimmed = affordance === "unaffordable" && !selected;
+
   return (
+    // No `layout` animation here on purpose: it fights the percentage-height + aspect-ratio
+    // sizing and makes cards jitter when a row refills. Row positions are fixed anyway, so the
+    // enter/exit fade is all that's worth having.
     <motion.div
-      layout
-      initial={{ opacity: 0, scale: 0.85 }}
+      initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.85 }}
-      transition={{ duration: 0.25 }}
-      className="flex w-28 shrink-0 flex-col gap-1"
+      exit={{ opacity: 0, scale: 0.9 }}
+      transition={{ duration: 0.2 }}
+      className={`dev-card group relative ${interactive ? "cursor-pointer" : ""}`}
     >
-      <div
-        className={`flex h-40 w-28 flex-col justify-between rounded-lg border-2 p-1.5 shadow-md transition-shadow ${
-          affordable ? "ring-2 ring-emerald-400/70" : ""
-        }`}
+      <button
+        type="button"
+        disabled={!interactive}
+        onClick={onSelect}
+        aria-label={`Tier ${frame.label} ${card.bonus} card, ${card.points} points`}
+        className={`relative flex h-full w-full flex-col overflow-hidden rounded-lg border-2 text-left transition
+          ${ringFor(affordance, selected)}
+          ${interactive ? "hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none" : "cursor-default"}`}
         style={{ background: theme.cardFace, borderColor: frame.border }}
       >
-        <div className="flex items-center justify-between">
-          <GemIcon theme={theme} color={card.bonus} size={22} />
-          {card.points > 0 && <span className="text-lg font-bold text-stone-700">{card.points}</span>}
+        {/* Shade rather than fade: lowering the whole card's opacity would let the green felt
+            show through and make it read as broken instead of merely out of reach. */}
+        {dimmed && <div className="pointer-events-none absolute inset-0 z-10 bg-stone-800/35" />}
+        {/* header: the permanent bonus this card grants, and its prestige */}
+        <div className="card-points flex items-start justify-between px-[5cqh] pt-[5cqh]">
+          <GemIcon theme={theme} color={card.bonus} size="1.1em" />
+          {card.points > 0 && <span className="font-bold text-stone-700">{card.points}</span>}
         </div>
-        <div className="flex flex-col gap-0.5">
+
+        {/* art slot - fills whatever space the header and cost strip leave over */}
+        <div className="relative min-h-0 flex-1">
+          {artUrl !== undefined && (
+            <img src={artUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
+        </div>
+
+        {/* cost strip, on a translucent backdrop so it stays legible over future artwork */}
+        <div className="card-pip flex flex-wrap items-center gap-[2cqh] bg-white/70 px-[4cqh] py-[3cqh]">
           {GEM_COLORS.filter((c) => card.cost[c] > 0).map((c) => (
-            <TokenPip key={c} theme={theme} color={c} count={card.cost[c]} />
+            <TokenPip key={c} theme={theme} color={c} count={card.cost[c]} size="1.1em" className="text-[1em]" />
           ))}
         </div>
-      </div>
-      {(canReserve || canBuy) && (
-        <div className="flex gap-1">
-          {canReserve && (
-            <button
-              onClick={onReserve}
-              className="flex-1 rounded bg-stone-700 px-1 py-1 text-[11px] font-semibold text-white hover:bg-stone-600"
-            >
-              Reserve
-            </button>
-          )}
-          {canBuy && (
-            <button
-              onClick={onBuy}
-              className="flex-1 rounded bg-emerald-700 px-1 py-1 text-[11px] font-semibold text-white hover:bg-emerald-600"
-            >
-              Buy
-            </button>
-          )}
+      </button>
+
+      {shortfall !== null && (
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-[14%] mx-auto w-fit rounded bg-stone-900/85 px-1.5 py-0.5
+            text-[10px] font-semibold text-white transition-opacity
+            ${selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+        >
+          need{" "}
+          {GEM_COLORS.filter((c) => (shortfall.byColor[c] ?? 0) > 0).map((c) => (
+            <span key={c} className="ml-0.5 inline-flex items-center gap-0.5">
+              <GemIcon theme={theme} color={c} size={10} />
+              {shortfall.byColor[c]}
+            </span>
+          ))}
         </div>
       )}
     </motion.div>
@@ -76,35 +118,40 @@ export function CardBack({
   theme,
   tier,
   count,
-  onReserve,
-  canReserve = false,
+  interactive = false,
+  selected = false,
+  onSelect,
 }: {
   readonly theme: ThemePack;
   readonly tier: Tier;
   readonly count: number;
-  readonly onReserve?: () => void;
-  readonly canReserve?: boolean;
+  readonly interactive?: boolean;
+  readonly selected?: boolean;
+  readonly onSelect?: () => void;
 }) {
   const frame = theme.tiers[tier];
   return (
-    <div className="flex w-28 shrink-0 flex-col gap-1">
-      <div
-        className="flex h-40 w-28 flex-col items-center justify-center gap-1 rounded-lg border-2 font-serif text-white"
+    <div className="dev-card">
+      <button
+        type="button"
+        disabled={!interactive}
+        onClick={onSelect}
+        aria-label={`Tier ${frame.label} deck, ${count} cards left`}
+        className={`flex h-full w-full flex-col items-center justify-center gap-[2cqh] rounded-lg border-2 font-serif text-white transition
+          ${selected ? "ring-4 ring-amber-400" : ""}
+          ${interactive ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
         style={{ background: frame.border, borderColor: frame.border }}
       >
-        <span className="text-3xl font-bold">{frame.label}</span>
-        <span className="text-xs opacity-90">{count} left</span>
-      </div>
-      {canReserve && count > 0 && (
-        <button
-          onClick={onReserve}
-          className="rounded bg-stone-700 px-1 py-1 text-[11px] font-semibold text-white hover:bg-stone-600"
-        >
-          Reserve blind
-        </button>
-      )}
+        <span className="card-deck-label font-bold">{frame.label}</span>
+        <span className="card-deck-count opacity-90">{count} left</span>
+      </button>
     </div>
   );
+}
+
+/** An empty slot left behind once a tier's deck is exhausted. */
+export function EmptySlot() {
+  return <div className="dev-card rounded-lg border-2 border-dashed border-white/20" />;
 }
 
 /** A reserved card belonging to another seat: face down, tier visible, identity secret. */
@@ -112,7 +159,7 @@ export function HiddenReservedCard({ theme, tier }: { readonly theme: ThemePack;
   const frame = theme.tiers[tier];
   return (
     <div
-      className="flex h-16 w-11 shrink-0 items-center justify-center rounded border-2 font-serif text-xs font-bold text-white"
+      className="flex h-10 w-7 shrink-0 items-center justify-center rounded border font-serif text-[10px] font-bold text-white"
       style={{ background: frame.border, borderColor: frame.border }}
       title={`Tier ${frame.label} card, reserved`}
     >

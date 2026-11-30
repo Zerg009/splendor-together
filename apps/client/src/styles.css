@@ -27,3 +27,117 @@ button {
 #root {
   min-height: 100vh;
 }
+
+/* ---------------------------------------------------------------------------
+   Board layout.
+   The board must fit one screen at >= 768px, so nothing here uses a fixed card
+   size: rows take an equal share of whatever height is left over, and cards
+   derive their size from that. The result scales to any display without a
+   second set of breakpoints to keep in sync.
+   --------------------------------------------------------------------------- */
+
+.board-screen {
+  /* dvh, not vh: mobile browser chrome shrinks the real viewport. */
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.board-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  /*
+   * Equal-width side columns, so the centre column is symmetric and the cards inside it end up
+   * centred in the viewport. Deliberately NOT `auto` for the centre: cards take their width from
+   * `aspect-ratio` x a percentage height, which an auto-sized column cannot resolve (it would
+   * have to know the row height first) - that cycle makes the columns overlap.
+   */
+  grid-template-columns: 13rem minmax(0, 1fr) 13rem;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.board-center {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+}
+
+.tier-stack {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tier-row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  align-items: stretch;
+}
+
+/*
+ * A card is sized entirely by its row: full height, with the 7:10 ratio giving
+ * the width. `container-type: size` then lets everything inside scale in `cqh`
+ * (100cqh == the card's own height), so text and icons shrink with the card.
+ */
+.dev-card {
+  height: 100%;
+  aspect-ratio: 7 / 10;
+  flex: 0 0 auto;
+  container-type: size;
+}
+
+.card-points {
+  font-size: 15cqh;
+  line-height: 1;
+}
+.card-pip {
+  font-size: 9cqh;
+  line-height: 1;
+}
+.card-deck-label {
+  font-size: 26cqh;
+  line-height: 1;
+}
+.card-deck-count {
+  font-size: 8cqh;
+  line-height: 1;
+}
+
+/* Tablet: nobles and players become horizontal strips above/below the board. */
+@media (max-width: 1023px) {
+  .board-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+}
+
+/*
+ * Phones can't fit a readable Splendor board in ~600px, so below 768px the page
+ * scrolls instead and cards fall back to a fixed readable size. The action
+ * prompt stays pinned so you always know what you can do.
+ */
+@media (max-width: 767px) {
+  .board-screen {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  .tier-row {
+    flex: 0 0 auto;
+    height: 150px;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+  .dev-card {
+    height: 150px;
+  }
+}

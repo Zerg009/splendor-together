@@ -4,22 +4,31 @@ import {
   type Card as EngineCard,
   type GemColor,
   type Tier,
+  type TokenCount,
   cardById,
-  effectiveCost,
   nobleById,
 } from "@splendor/engine";
-import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
-import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
-import type { GameStore } from "../lib/store.js";
-import { CardBack, DevCard } from "./DevCard.js";
+import type { PlayerView } from "@splendor/protocol";
+import { AnimatePresence } from "motion/react";
+import { useEffect, useState } from "react";
+import type { ChatLine, GameStore } from "../lib/store.js";
+import { type TurnContext, canAfford, describeTurn, missingGems } from "../lib/turnPrompt.js";
+import { ActionBar, ActionPrompt, type SelectedCardActions } from "./ActionPrompt.js";
+import { type CardAffordance, CardBack, DevCard, EmptySlot } from "./DevCard.js";
 import { DiscardPanel } from "./DiscardPanel.js";
-import { GameLog } from "./GameLog.js";
 import { GameOverScreen } from "./GameOverScreen.js";
-import { GemIcon, TokenPip } from "./GemIcon.js";
 import { NobleChoiceModal } from "./NobleChoiceModal.js";
 import { NobleTile } from "./NobleTile.js";
 import { PlayerPanel } from "./PlayerPanel.js";
+import { SidePanel } from "./SidePanel.js";
+import { TokenBank } from "./TokenBank.js";
+
+/** What the player currently has picked out, driving the action bar. */
+type Selection =
+  | { readonly kind: "visible"; readonly tier: Tier; readonly index: number; readonly cardId: string }
+  | { readonly kind: "deck"; readonly tier: Tier }
+  | { readonly kind: "reserved"; readonly cardId: string }
+  | null;
 
 function sameColors(a: readonly GemColor[], b: readonly GemColor[]): boolean {
   if (a.length !== b.length) return false;
@@ -28,20 +37,12 @@ function sameColors(a: readonly GemColor[], b: readonly GemColor[]): boolean {
   return sa.every((c, i) => c === sb[i]);
 }
 
-/** Whether `player` could afford `card` right now, independent of whose turn it is - this
- *  lets a player plan ahead while watching an opponent play, not only on their own turn. */
-function wouldAfford(card: EngineCard, player: RedactedPlayer): boolean {
-  const need = effectiveCost(card, player.bonuses);
-  let shortfall = 0;
-  for (const colour of GEM_COLORS) shortfall += Math.max(0, need[colour] - player.tokens[colour]);
-  return shortfall <= player.tokens.gold;
-}
-
 export function Board({
   view,
   theme,
   store,
   names,
+  chat,
   pendingAction,
   errorMessage,
   onDismissError,
@@ -51,63 +52,65 @@ export function Board({
   readonly theme: ThemePack;
   readonly store: GameStore;
   readonly names: readonly string[];
+  readonly chat: readonly ChatLine[];
   readonly pendingAction: boolean;
   readonly errorMessage: string | null;
   readonly onDismissError: () => void;
   readonly onNewGame: () => void;
 }) {
   const [draft, setDraft] = useState<GemColor[]>([]);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+
   const legal = view.legalActions;
   const isMyTurn = view.active === view.seat;
   const canAct = isMyTurn && view.phase === "awaitingAction" && !pendingAction;
   const me = view.players[view.seat];
 
-  function resetDraft(): void {
-    setDraft([]);
-  }
+  // A selection only makes sense during your own turn; drop it when the turn moves on so the
+  // action bar can't offer a stale card.
+  useEffect(() => {
+    if (!canAct) setSelection(null);
+  }, [canAct]);
 
-  function canClickGem(color: GemColor): boolean {
+  // ---------------------------------------------------------------- gems
+
+  function canClickGem(colour: GemColor): boolean {
     if (!canAct) return false;
-    if (view.bank[color] <= 0) return false;
+    if (view.bank[colour] <= 0) return false;
     if (draft.length === 0) return true;
-    if (draft.length === 1 && draft[0] === color) return legal.takeTwo.includes(color);
-    if (draft.includes(color)) return false;
-    const next = [...draft, color];
-    return legal.takeDifferent.some((combo) => next.every((c) => combo.includes(c)));
+    if (draft.length === 1 && draft[0] === colour) return legal.takeTwo.includes(colour);
+    if (draft.includes(colour)) return false;
+    return legal.takeDifferent.some((combo) => [...draft, colour].every((c) => combo.includes(c)));
   }
 
-  function clickGem(color: GemColor): void {
-    if (!canClickGem(color)) return;
-    const next = [...draft, color];
+  function clickGem(colour: GemColor): void {
+    if (!canClickGem(colour)) return;
+    setSelection(null);
+    const next = [...draft, colour];
 
     if (next.length === 2 && next[0] === next[1]) {
-      store.submitAction({ type: "takeTwo", color });
-      resetDraft();
+      store.submitAction({ type: "takeTwo", color: colour });
+      setDraft([]);
       return;
     }
     const complete = legal.takeDifferent.find((combo) => sameColors(combo, next));
     if (complete !== undefined) {
       store.submitAction({ type: "takeDifferent", colors: complete });
-      resetDraft();
+      setDraft([]);
       return;
     }
     setDraft(next);
   }
 
-  function reserveVisible(tier: Tier, index: number): void {
-    store.submitAction({ type: "reserve", source: { kind: "visible", tier, index } });
-  }
-  function reserveDeck(tier: Tier): void {
-    store.submitAction({ type: "reserve", source: { kind: "deck", tier } });
-  }
-  function buyVisible(tier: Tier, index: number): void {
-    const option = legal.purchase.find((p) => p.source.kind === "visible" && p.source.tier === tier && p.source.index === index);
-    if (option !== undefined) store.submitAction({ type: "purchase", source: option.source, payment: option.payment });
-  }
-  function buyReserved(cardId: string): void {
-    const option = legal.purchase.find((p) => p.source.kind === "reserved" && p.source.cardId === cardId);
-    if (option !== undefined) store.submitAction({ type: "purchase", source: option.source, payment: option.payment });
-  }
+  // ------------------------------------------------------------- lookups
+
+  const purchaseFor = (sel: Exclude<Selection, null>) =>
+    legal.purchase.find((p) =>
+      sel.kind === "reserved"
+        ? p.source.kind === "reserved" && p.source.cardId === sel.cardId
+        : sel.kind === "visible" && p.source.kind === "visible" && p.source.tier === sel.tier && p.source.index === sel.index,
+    );
 
   const reservableVisible = (tier: Tier, index: number): boolean =>
     legal.reserve.some((s) => s.kind === "visible" && s.tier === tier && s.index === index);
@@ -115,144 +118,211 @@ export function Board({
   const buyableVisible = (tier: Tier, index: number): boolean =>
     legal.purchase.some((p) => p.source.kind === "visible" && p.source.tier === tier && p.source.index === index);
 
-  const myOwnReservedIds = new Set(
-    legal.purchase.filter((p) => p.source.kind === "reserved").map((p) => (p.source.kind === "reserved" ? p.source.cardId : "")),
+  const buyableReservedIds = new Set(
+    legal.purchase.flatMap((p) => (p.source.kind === "reserved" ? [p.source.cardId] : [])),
+  );
+  const reserveFull = (me?.reserved.length ?? 0) >= view.config.maxReserved;
+
+  function affordanceFor(card: EngineCard, buyableNow: boolean): CardAffordance {
+    if (buyableNow) return "buyable";
+    if (me !== undefined && canAfford(card, me)) return "affordable";
+    return "unaffordable";
+  }
+
+  // ------------------------------------------------------- action bar wiring
+
+  function buildSelectedActions(): SelectedCardActions | null {
+    if (selection === null) return null;
+
+    // A blind deck reserve has no face to show, so it only ever offers Reserve.
+    if (selection.kind === "deck") {
+      const tierCard = view.rows[selection.tier].visible.find((id): id is string => id !== null);
+      if (tierCard === undefined) return null;
+      return {
+        card: cardById(tierCard),
+        payment: null,
+        canReserve: reservableDeck(selection.tier),
+        reserveBlockedReason: reserveFull ? `Reserve full (${view.config.maxReserved})` : null,
+        onBuy: () => undefined,
+        onReserve: () => {
+          store.submitAction({ type: "reserve", source: { kind: "deck", tier: selection.tier } });
+          setSelection(null);
+        },
+        onCancel: () => setSelection(null),
+      };
+    }
+
+    const option = purchaseFor(selection);
+    const card = cardById(selection.cardId);
+    const canReserveThis = selection.kind === "visible" && reservableVisible(selection.tier, selection.index);
+
+    return {
+      card,
+      payment: option?.payment ?? null,
+      canReserve: canReserveThis,
+      reserveBlockedReason:
+        selection.kind === "reserved" ? null : reserveFull ? `Reserve full (${view.config.maxReserved})` : null,
+      onBuy: () => {
+        if (option === undefined) return;
+        store.submitAction({ type: "purchase", source: option.source, payment: option.payment });
+        setSelection(null);
+      },
+      onReserve: () => {
+        if (selection.kind !== "visible") return;
+        store.submitAction({ type: "reserve", source: { kind: "visible", tier: selection.tier, index: selection.index } });
+        setSelection(null);
+      },
+      onCancel: () => setSelection(null),
+    };
+  }
+
+  const prompt = describeTurn(
+    {
+      seat: view.seat,
+      active: view.active,
+      phase: view.phase,
+      legalActions: legal,
+      reservedCount: me?.reserved.length ?? 0,
+      maxReserved: view.config.maxReserved,
+    } satisfies TurnContext,
+    names,
   );
 
-  const myReservedFull = (me?.reserved.length ?? 0) >= view.config.maxReserved;
+  const emptyTokens: TokenCount = { diamond: 0, sapphire: 0, emerald: 0, ruby: 0, onyx: 0, gold: 0 };
 
   return (
-    <div className="relative min-h-screen bg-[var(--felt)] p-2 sm:p-4" style={{ "--felt": theme.boardFelt } as React.CSSProperties}>
-      {/* banner */}
-      <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-black/30 px-3 py-2 text-sm text-white">
+    <div
+      className="board-screen bg-[var(--felt)] p-2 sm:p-3"
+      style={{ "--felt": theme.boardFelt } as React.CSSProperties}
+    >
+      {/* ------------------------------------------------------------ header */}
+      <header className="sticky top-0 z-20 mb-2 flex shrink-0 items-center gap-2">
         <button
           onClick={() => {
             if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
           }}
-          className="shrink-0 font-semibold text-white/60 hover:text-white"
+          className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-white/60 hover:bg-white/10 hover:text-white"
         >
           &larr; Leave
         </button>
-        <span>
+        <span className="shrink-0 text-xs text-white/60">
           Round {view.round + 1}
           {view.finalRound ? " · final round" : ""}
         </span>
-        <AnimatePresence mode="wait">
-          <motion.span
-            key={view.active}
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 6 }}
-            transition={{ duration: 0.2 }}
-            className="font-semibold"
-          >
-            {isMyTurn ? "Your turn" : `${names[view.active] ?? `Seat ${view.active}`}'s turn`}
-          </motion.span>
-        </AnimatePresence>
-      </div>
 
-      {/* nobles */}
-      <div className="mb-3 flex flex-wrap justify-center gap-2">
-        {view.nobles.map((id) => (
-          <NobleTile key={id} noble={nobleById(id)} theme={theme} />
-        ))}
-      </div>
+        <div className="min-w-0 flex-1">
+          <ActionPrompt prompt={prompt} />
+        </div>
 
-      {/* tiers, III at top as on the physical board */}
-      <div className="mb-3 flex flex-col gap-2">
-        {([3, 2, 1] as const).map((tier) => (
-          <div key={tier} className="flex gap-2 overflow-x-auto rounded-lg bg-black/15 p-2">
-            <CardBack
-              theme={theme}
-              tier={tier}
-              count={view.rows[tier].deckCount}
-              canReserve={canAct && !myReservedFull && reservableDeck(tier)}
-              onReserve={() => reserveDeck(tier)}
-            />
-            <AnimatePresence mode="popLayout" initial={false}>
-              {view.rows[tier].visible.map((cardId, index) =>
-                cardId === null ? (
-                  <div key={`empty-${index}`} className="h-40 w-28 shrink-0 rounded-lg border-2 border-dashed border-white/20" />
-                ) : (
-                  <DevCard
-                    key={cardId}
-                    card={cardById(cardId)}
-                    theme={theme}
-                    canReserve={canAct && !myReservedFull && reservableVisible(tier, index)}
-                    canBuy={canAct && buyableVisible(tier, index)}
-                    affordable={me !== undefined && wouldAfford(cardById(cardId), me)}
-                    onReserve={() => reserveVisible(tier, index)}
-                    onBuy={() => buyVisible(tier, index)}
-                  />
-                ),
-              )}
-            </AnimatePresence>
+        <button
+          onClick={() => setPanelOpen(true)}
+          aria-label="Open game log and chat"
+          className="shrink-0 rounded px-2 py-1 text-lg leading-none text-white/60 hover:bg-white/10 hover:text-white"
+        >
+          &#9776;
+        </button>
+      </header>
+
+      {/* -------------------------------------------------------------- board */}
+      <div className="board-grid">
+        {/* nobles */}
+        <aside className="board-left flex gap-2 overflow-auto lg:flex-col lg:items-center lg:justify-center">
+          {view.nobles.map((id) => {
+            const noble = nobleById(id);
+            const qualified =
+              me !== undefined && GEM_COLORS.every((c) => me.bonuses[c] >= noble.requires[c]);
+            return <NobleTile key={id} noble={noble} theme={theme} compact qualified={qualified} />;
+          })}
+        </aside>
+
+        {/* tiers + bank */}
+        <main className="board-center">
+          <div className="tier-stack">
+            {([3, 2, 1] as const).map((tier) => (
+              <div key={tier} className="tier-row">
+                <CardBack
+                  theme={theme}
+                  tier={tier}
+                  count={view.rows[tier].deckCount}
+                  interactive={canAct && reservableDeck(tier)}
+                  selected={selection?.kind === "deck" && selection.tier === tier}
+                  onSelect={() => setSelection({ kind: "deck", tier })}
+                />
+                <AnimatePresence initial={false}>
+                  {view.rows[tier].visible.map((cardId, index) => {
+                    if (cardId === null) return <EmptySlot key={`empty-${tier}-${index}`} />;
+                    const card = cardById(cardId);
+                    const buyNow = canAct && buyableVisible(tier, index);
+                    const selectable = canAct && (buyNow || reservableVisible(tier, index));
+                    return (
+                      <DevCard
+                        key={cardId}
+                        card={card}
+                        theme={theme}
+                        affordance={affordanceFor(card, buyNow)}
+                        selected={selection?.kind === "visible" && selection.cardId === cardId}
+                        interactive={selectable}
+                        shortfall={me !== undefined ? missingGems(card, me) : null}
+                        onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
+                      />
+                    );
+                  })}
+                </AnimatePresence>
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      {/* bank */}
-      <div className="mb-3 flex flex-wrap items-center justify-center gap-2 rounded-lg bg-black/20 p-2">
-        {GEM_COLORS.map((c) => (
-          <button
-            key={c}
-            onClick={() => clickGem(c)}
-            disabled={!canClickGem(c) && !draft.includes(c)}
-            className={`flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-full border-2 bg-white/90 transition ${
-              draft.includes(c) ? "border-amber-400 ring-2 ring-amber-300" : "border-transparent"
-            } disabled:opacity-40`}
-          >
-            <GemIcon theme={theme} color={c} size={22} />
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={view.bank[c]}
-                initial={{ scale: 1.4, opacity: 0.4 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ duration: 0.2 }}
-                className="text-xs font-bold text-stone-700"
-              >
-                {view.bank[c]}
-              </motion.span>
-            </AnimatePresence>
-          </button>
-        ))}
-        <div className="flex h-14 w-14 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-transparent bg-white/60">
-          <GemIcon theme={theme} color="gold" size={22} />
-          <span className="text-xs font-bold text-stone-700">{view.bank.gold}</span>
-        </div>
-        {draft.length > 0 && (
-          <button onClick={resetDraft} className="rounded bg-white/80 px-2 py-1 text-xs font-semibold text-stone-700">
-            Clear selection
-          </button>
-        )}
-        {canAct && legal.canPass && (
-          <button
-            onClick={() => store.submitAction({ type: "pass" })}
-            className="rounded bg-stone-700 px-3 py-2 text-xs font-semibold text-white"
-          >
-            Pass
-          </button>
-        )}
-      </div>
+          <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
+        </main>
 
-      {/* players + log */}
-      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-5">
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-4">
+        {/* players */}
+        <aside className="board-right flex gap-2 overflow-auto lg:flex-col lg:justify-center">
           {view.players.map((p) => (
-            <PlayerPanel
-              key={p.seat}
-              player={p}
-              name={names[p.seat] ?? `Seat ${p.seat}`}
-              theme={theme}
-              isActive={p.seat === view.active}
-              isMe={p.seat === view.seat}
-              onBuyReserved={buyReserved}
-              legalReservedCardIds={myOwnReservedIds}
-            />
+            <div key={p.seat} className="min-w-44 flex-1 lg:min-w-0 lg:flex-none">
+              <PlayerPanel
+                player={p}
+                name={names[p.seat] ?? `Seat ${p.seat}`}
+                theme={theme}
+                isActive={p.seat === view.active}
+                isMe={p.seat === view.seat}
+                {...(p.seat === view.seat
+                  ? {
+                      buyableReservedIds,
+                      selectedReservedId: selection?.kind === "reserved" ? selection.cardId : null,
+                      onSelectReserved: (cardId: string) => {
+                        if (canAct) setSelection({ kind: "reserved", cardId });
+                      },
+                    }
+                  : {})}
+              />
+            </div>
           ))}
-        </div>
-        <GameLog log={view.log} names={names} />
+        </aside>
       </div>
+
+      {/* ---------------------------------------------------------- action bar */}
+      <div className="mt-2 shrink-0">
+        <ActionBar
+          theme={theme}
+          selected={buildSelectedActions()}
+          draft={draft}
+          onClearDraft={() => setDraft([])}
+          canPass={canAct && legal.canPass}
+          onPass={() => store.submitAction({ type: "pass" })}
+          disabled={pendingAction}
+        />
+      </div>
+
+      <SidePanel
+        open={panelOpen}
+        onClose={() => setPanelOpen(false)}
+        log={view.log}
+        names={names}
+        chat={chat}
+        mySeat={view.seat}
+        onSendChat={(text) => store.sendChat(text)}
+        onSendEmote={(emote) => store.sendEmote(emote)}
+      />
 
       {errorMessage !== null && (
         <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded bg-red-700 px-4 py-2 text-sm text-white shadow-lg">
@@ -266,7 +336,7 @@ export function Board({
       {view.phase === "discarding" && isMyTurn && (
         <DiscardPanel
           theme={theme}
-          tokens={me?.tokens ?? { diamond: 0, sapphire: 0, emerald: 0, ruby: 0, onyx: 0, gold: 0 }}
+          tokens={me?.tokens ?? emptyTokens}
           mustDiscard={legal.mustDiscard}
           disabled={pendingAction}
           onSubmit={(discard) => store.submitAction({ type: "discardTokens", tokens: discard })}

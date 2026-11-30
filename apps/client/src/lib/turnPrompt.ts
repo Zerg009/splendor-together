@@ -1,0 +1,140 @@
+import { GEM_COLORS, type Card, type GemColor, type Phase, effectiveCost } from "@splendor/engine";
+import type { LegalActions } from "@splendor/engine";
+import type { RedactedPlayer } from "@splendor/protocol";
+
+/**
+ * Pure helpers behind the action prompt and the card affordance states. Kept free of React and
+ * of the full `PlayerView` so they can be unit-tested in plain node, the same way
+ * `resolveServerUrl` (serverUrl.ts) and `withRoomParam` (clipboard.ts) are.
+ */
+
+export type GemShortfall = Partial<Record<GemColor, number>>;
+
+export interface Shortfall {
+  /** Gems still needed per colour, before gold is applied - what the UI badge shows. */
+  readonly byColor: GemShortfall;
+  /** How many tokens short the player still is once their gold is spent. Always >= 1. */
+  readonly total: number;
+}
+
+/**
+ * Whether `player` could buy `card` right now. Needed separately from `legalActions.purchase`
+ * because the server only populates legal actions for the *active* seat, yet the board still
+ * shows affordability while an opponent is playing so you can plan your next move.
+ */
+export function canAfford(card: Card, player: RedactedPlayer): boolean {
+  return missingGems(card, player) === null;
+}
+
+/** The gems `player` still lacks for `card`, or null when they can already afford it. */
+export function missingGems(card: Card, player: RedactedPlayer): Shortfall | null {
+  const need = effectiveCost(card, player.bonuses);
+  const byColor: GemShortfall = {};
+  let shortfall = 0;
+
+  for (const colour of GEM_COLORS) {
+    const missing = Math.max(0, need[colour] - player.tokens[colour]);
+    if (missing > 0) {
+      byColor[colour] = missing;
+      shortfall += missing;
+    }
+  }
+
+  const afterGold = shortfall - player.tokens.gold;
+  if (afterGold <= 0) return null;
+  return { byColor, total: afterGold };
+}
+
+export type PromptTone = "idle" | "yours" | "urgent";
+
+export interface TurnPrompt {
+  readonly headline: string;
+  /** The things this player may actually do, in plain words. Empty when it isn't their turn. */
+  readonly options: readonly string[];
+  /** Explains a *missing* option, e.g. why nothing can be bought. */
+  readonly hint?: string;
+  readonly tone: PromptTone;
+}
+
+/** Exactly what `describeTurn` reads - narrower than `PlayerView`, so tests stay small. */
+export interface TurnContext {
+  readonly seat: number;
+  readonly active: number;
+  readonly phase: Phase;
+  readonly legalActions: LegalActions;
+  readonly reservedCount: number;
+  readonly maxReserved: number;
+}
+
+/**
+ * Builds the sentence shown above the board. Every option comes straight from `legalActions`,
+ * so an action the rules don't currently allow is never offered - if the player can't afford
+ * anything, buying simply isn't mentioned, and the hint says why.
+ */
+export function describeTurn(ctx: TurnContext, names: readonly string[]): TurnPrompt {
+  const nameOf = (seat: number): string => names[seat] ?? `Seat ${seat}`;
+
+  if (ctx.phase === "finished") {
+    return { headline: "Game over", options: [], tone: "idle" };
+  }
+
+  if (ctx.seat !== ctx.active) {
+    return { headline: `Waiting for ${nameOf(ctx.active)}…`, options: [], tone: "idle" };
+  }
+
+  const legal = ctx.legalActions;
+
+  if (ctx.phase === "discarding") {
+    const n = legal.mustDiscard;
+    return {
+      headline: `Too many tokens — discard ${n}`,
+      options: [],
+      hint: "You may hold at most 10 tokens at the end of your turn.",
+      tone: "urgent",
+    };
+  }
+
+  if (ctx.phase === "choosingNoble") {
+    return {
+      headline: "Choose which noble visits you",
+      options: [],
+      hint: "Two nobles qualify, but only one may visit per turn.",
+      tone: "urgent",
+    };
+  }
+
+  const options: string[] = [];
+
+  if (legal.purchase.length > 0) {
+    options.push(legal.purchase.length === 1 ? "buy a card" : `buy a card (${legal.purchase.length} affordable)`);
+  }
+
+  const takeSize = legal.takeDifferent[0]?.length ?? 0;
+  if (takeSize > 0) {
+    options.push(takeSize === 1 ? "take 1 gem" : `take ${takeSize} different gems`);
+  }
+  if (legal.takeTwo.length > 0) options.push("take 2 of one colour");
+  if (legal.reserve.length > 0) options.push("reserve a card");
+  if (legal.canPass) options.push("pass");
+
+  return {
+    headline: "Your turn",
+    options,
+    ...hintFor(ctx),
+    tone: "yours",
+  };
+}
+
+/** A single explanation for the most useful missing option, or nothing to say. */
+function hintFor(ctx: TurnContext): { hint?: string } {
+  const legal = ctx.legalActions;
+
+  if (legal.purchase.length === 0) {
+    const alternatives = legal.reserve.length > 0 ? "take gems or reserve a card" : "take gems";
+    return { hint: `You can't afford any card yet — ${alternatives}.` };
+  }
+  if (legal.reserve.length === 0 && ctx.reservedCount >= ctx.maxReserved) {
+    return { hint: `Reserve full — you already hold ${ctx.maxReserved} reserved cards.` };
+  }
+  return {};
+}

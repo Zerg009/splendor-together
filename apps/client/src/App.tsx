@@ -68,6 +68,7 @@ export default function App() {
         theme={theme}
         store={store}
         names={names}
+        chat={state.chat}
         pendingAction={state.pendingAction}
         errorMessage={state.lastError?.message ?? null}
         onDismissError={() => store.dismissError()}
