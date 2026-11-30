@@ -5,10 +5,17 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Guards the art pack as a *set*, which is the failure `lib/artPack.ts` deliberately cannot
- * raise: a missing illustration there is not an error, it just renders the card bare. That is
- * the right runtime behaviour and the wrong build behaviour, so the completeness check lives
- * here instead - a half-installed pack fails CI rather than showing up as one blank card in
- * the middle of a game.
+ * raise: a missing illustration there is not an error, it just renders the card bare.
+ *
+ * An earlier version of this file failed on any partial pack. That was wrong. The illustrations
+ * arrive a bucket at a time over many sittings, and refusing to commit them until all 55 exist
+ * would mean weeks of work living in a downloads folder. A card without art renders exactly as
+ * it did before M7 - a state this project shipped for months - so a partial pack is a working
+ * configuration, not a broken one.
+ *
+ * What is still worth failing over is a file that will never be used or will not load: a
+ * filename that is not a real art key, something that is not actually WebP, or an image heavy
+ * enough to matter on a phone. Those are hard. Completeness is reported, not enforced.
  */
 
 const ART_ROOT = join(import.meta.dirname, "..", "src", "art");
@@ -27,18 +34,22 @@ function keysOnDisk(folder: string): readonly string[] {
 
 const cardsOnDisk = keysOnDisk("cards");
 const noblesOnDisk = keysOnDisk("nobles");
-const installed = cardsOnDisk.length > 0 || noblesOnDisk.length > 0;
 
 describe("art pack", () => {
-  it("is either absent entirely or complete, never half-installed", () => {
-    if (!installed) {
-      // No pack yet: every card renders bare, which is a supported state.
-      expect(cardsOnDisk).toEqual([]);
-      expect(noblesOnDisk).toEqual([]);
-      return;
-    }
-    expect([...CARD_ART_KEYS].sort().filter((k) => !cardsOnDisk.includes(k))).toEqual([]);
-    expect([...NOBLE_ART_KEYS].sort().filter((k) => !noblesOnDisk.includes(k))).toEqual([]);
+  it("reports how much of the pack has been drawn", () => {
+    const missingCards = [...CARD_ART_KEYS].filter((k) => !cardsOnDisk.includes(k));
+    const missingNobles = [...NOBLE_ART_KEYS].filter((k) => !noblesOnDisk.includes(k));
+
+    // Informational on purpose - see the note at the top of this file. The assertion is only
+    // that we are counting a sane set; the count itself is progress, not a failure.
+    console.log(
+      `art pack: ${cardsOnDisk.length}/${CARD_ART_KEYS.length} cards, ` +
+        `${noblesOnDisk.length}/${NOBLE_ART_KEYS.length} nobles` +
+        (missingCards.length + missingNobles.length > 0 ? ` (${missingCards.length + missingNobles.length} to draw)` : " - complete"),
+    );
+
+    expect(cardsOnDisk.length).toBeLessThanOrEqual(CARD_ART_KEYS.length);
+    expect(noblesOnDisk.length).toBeLessThanOrEqual(NOBLE_ART_KEYS.length);
   });
 
   it("ships nothing the game will never ask for", () => {

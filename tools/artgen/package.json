@@ -6,6 +6,7 @@
   "scripts": {
     "install-art": "tsx src/install.ts",
     "check-queue": "tsx src/check-queue.ts",
+    "check-contrast": "tsx src/check-contrast.mts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
