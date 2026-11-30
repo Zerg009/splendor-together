@@ -8,7 +8,7 @@ describe("RoomManager", () => {
     const manager = new RoomManager({ secret: SECRET });
     const { room, seat } = manager.createRoom("Stas", 3);
     expect(room.code).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}$/);
-    expect(seat.isHost).toBe(true);
+    expect(room.hostSeat()).toBe(seat.seat);
     expect(manager.get(room.code)).toBe(room);
   });
 

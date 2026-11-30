@@ -23,7 +23,12 @@ export function RoomLobby({
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#0b1f14] p-4">
       <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
-        <h1 className="mb-1 text-center text-xl font-bold text-stone-800">Room {room.roomCode}</h1>
+        <div className="mb-1 flex items-start justify-between gap-2">
+          <h1 className="text-xl font-bold text-stone-800">Room {room.roomCode}</h1>
+          <button onClick={() => store.startOver()} className="shrink-0 text-xs font-semibold text-stone-400 hover:text-stone-600">
+            &larr; Leave
+          </button>
+        </div>
         <p className="mb-4 text-center text-sm text-stone-500">
           Share this code with your friends &mdash; {room.seats.length}/{room.maxPlayers} joined
         </p>

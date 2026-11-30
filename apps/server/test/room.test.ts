@@ -13,12 +13,13 @@ function lobbyOf(playerCount: 2 | 3 | 4, names: readonly string[]): Room {
 }
 
 describe("lobby", () => {
-  it("seats players in order, seat 0 is host", () => {
+  it("seats players in order, seat 0 is host while everyone is connected", () => {
     const room = lobbyOf(3, ["Stas", "Alex", "Jo"]);
-    expect(room.seats.map((s) => [s.seat, s.name, s.isHost])).toEqual([
-      [0, "Stas", true],
-      [1, "Alex", false],
-      [2, "Jo", false],
+    expect(room.hostSeat()).toBe(0);
+    expect(room.seats.map((s) => [s.seat, s.name])).toEqual([
+      [0, "Stas"],
+      [1, "Alex"],
+      [2, "Jo"],
     ]);
   });
 
@@ -64,6 +65,60 @@ describe("lobby", () => {
     const byHost = room.startGame(0, 42);
     expect(byHost.ok).toBe(true);
     expect(room.phase).toBe("inGame");
+  });
+
+  it("hands host to the next connected seat when the host disconnects, so the room never softlocks", () => {
+    const room = lobbyOf(3, ["Stas", "Alex", "Jo"]);
+    expect(room.hostSeat()).toBe(0);
+
+    // everyone readies up while still connected (ready survives a later disconnect)
+    room.setReady(0, true);
+    room.setReady(1, true);
+    room.setReady(2, true);
+
+    room.markConnected(0, false); // the host (seat 0) disconnects before actually starting
+    expect(room.hostSeat()).toBe(1);
+
+    // the old host can no longer start the game...
+    const byOldHost = room.startGame(0);
+    expect(byOldHost.ok).toBe(false);
+    if (!byOldHost.ok) expect(byOldHost.error.code).toBe("notHost");
+
+    // ...but the new host can
+    const byNewHost = room.startGame(1, 7);
+    expect(byNewHost.ok).toBe(true);
+    expect(room.phase).toBe("inGame");
+  });
+
+  it("hands host back once the original host reconnects, since it's always the lowest connected seat", () => {
+    const room = lobbyOf(2, ["Stas", "Alex"]);
+    room.markConnected(0, false);
+    expect(room.hostSeat()).toBe(1);
+
+    room.markConnected(0, true);
+    expect(room.hostSeat()).toBe(0);
+  });
+
+  it("cascades host to the next seat again if the newly-promoted host also disconnects", () => {
+    const room = lobbyOf(3, ["Stas", "Alex", "Jo"]);
+    room.markConnected(0, false);
+    room.markConnected(1, false);
+    expect(room.hostSeat()).toBe(2);
+  });
+
+  it("falls back to seat 0 as a placeholder when nobody at all is connected", () => {
+    const room = lobbyOf(2, ["Stas", "Alex"]);
+    room.markConnected(0, false);
+    room.markConnected(1, false);
+    expect(room.hostSeat()).toBe(0);
+  });
+
+  it("reflects the current host in the public room view, not whoever created the room", () => {
+    const room = lobbyOf(2, ["Stas", "Alex"]);
+    room.markConnected(0, false);
+    const view = room.roomStateView();
+    expect(view.seats.find((s) => s.seat === 0)?.isHost).toBe(false);
+    expect(view.seats.find((s) => s.seat === 1)?.isHost).toBe(true);
   });
 
   it("refuses to start with missing seats or an unready player", () => {

@@ -10,7 +10,6 @@ export interface SeatRecord {
   name: string;
   ready: boolean;
   connected: boolean;
-  readonly isHost: boolean;
   sessionToken: string;
   /** The next actionSeq this seat is expected to send; see applyGameAction. */
   nextExpectedSeq: number;
@@ -108,7 +107,6 @@ export class Room {
       name,
       ready: false,
       connected: true,
-      isHost: seat === 0,
       sessionToken: createSessionToken(this.secret, this.code, seat),
       nextExpectedSeq: 0,
     };
@@ -141,10 +139,25 @@ export class Room {
     return this.phase === "lobby" && this.seats.length === this.maxPlayers && this.seats.every((s) => s.ready);
   }
 
-  /** Only the host (seat 0) may start the game, and only once every seat is full and ready. */
+  /**
+   * The host is not a fixed identity - it's whoever currently holds the lowest-numbered
+   * *connected* seat, recomputed fresh every time this is called. That makes a disconnected
+   * host's seat automatically hand control to someone still present, with no separate
+   * reassignment step to get wrong and no stale "host" flag that could drift from reality:
+   * the room simply can never get stuck with a host who isn't there to start it.
+   */
+  hostSeat(): number | undefined {
+    const connected = this.seats.filter((s) => s.connected);
+    if (connected.length > 0) {
+      return connected.reduce((lowest, s) => (s.seat < lowest.seat ? s : lowest)).seat;
+    }
+    return this.seats[0]?.seat;
+  }
+
+  /** Only the current host may start the game, and only once every seat is full and ready. */
   startGame(requesterSeat: number, seedOverride?: number): Outcome<GameState> {
     if (this.phase !== "lobby") return fail({ code: "alreadyStarted" });
-    if (requesterSeat !== 0) return fail({ code: "notHost" });
+    if (requesterSeat !== this.hostSeat()) return fail({ code: "notHost" });
     if (this.seats.length < this.maxPlayers) return fail({ code: "notEnoughPlayers" });
     if (!this.seats.every((s) => s.ready)) return fail({ code: "notAllReady" });
 
@@ -193,6 +206,7 @@ export class Room {
   }
 
   roomStateView(): RoomState {
+    const hostSeat = this.hostSeat();
     return {
       roomCode: this.code,
       maxPlayers: this.maxPlayers,
@@ -202,7 +216,7 @@ export class Room {
         name: s.name,
         ready: s.ready,
         connected: s.connected,
-        isHost: s.isHost,
+        isHost: s.seat === hostSeat,
       })),
     };
   }

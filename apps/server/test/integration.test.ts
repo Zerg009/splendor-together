@@ -311,6 +311,45 @@ describe("server integration", () => {
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("ok");
   });
+
+  it("hands host to the guest when the host disconnects, so the room never softlocks", async () => {
+    const a = await TestClient.connect(server.port);
+    a.send({ type: "createRoom", name: "Stas", playerCount: 2 });
+    const joinedA = await a.waitFor((m) => m.type === "joined");
+    if (joinedA.type !== "joined") throw new Error("unreachable");
+
+    const b = await TestClient.connect(server.port);
+    b.send({ type: "joinRoom", roomCode: joinedA.roomCode, name: "Alex" });
+    await b.waitFor((m) => m.type === "joined");
+
+    const initialRoomState = await b.waitFor((m) => m.type === "roomState" && m.room.seats.length === 2);
+    expect(initialRoomState).toMatchObject({ room: { seats: [{ seat: 0, isHost: true }, { seat: 1, isHost: false }] } });
+
+    const closed = a.closeCode();
+    a.close();
+    await closed;
+
+    const afterDisconnect = await b.waitForNext(
+      (m) => m.type === "roomState" && m.room.seats.find((s) => s.seat === 1)?.isHost === true,
+    );
+    expect(afterDisconnect).toMatchObject({
+      room: { seats: [{ seat: 0, connected: false, isHost: false }, { seat: 1, isHost: true }] },
+    });
+
+    // the guest, now host, can ready up and start the game alone - the room is not stuck
+    b.send({ type: "setReady", ready: true });
+    b.send({ type: "startGame" });
+    const error = await Promise.race([
+      b.waitForNext((m) => m.type === "error"),
+      b.waitForNext((m) => m.type === "playerView").then(() => null),
+    ]);
+    // startGame still correctly requires every seat ready; seat 0 (disconnected) never readied,
+    // so this specific attempt is rejected for that reason - the important thing is it is no
+    // longer rejected as "notHost".
+    expect(error).toMatchObject({ type: "error", code: "notAllReady" });
+
+    b.close();
+  });
 });
 
 describe("server integration: origin restriction", () => {

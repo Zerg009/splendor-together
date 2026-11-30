@@ -124,7 +124,15 @@ export function Board({
   return (
     <div className="relative min-h-screen bg-[var(--felt)] p-2 sm:p-4" style={{ "--felt": theme.boardFelt } as React.CSSProperties}>
       {/* banner */}
-      <div className="mb-3 flex items-center justify-between rounded-lg bg-black/30 px-3 py-2 text-sm text-white">
+      <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-black/30 px-3 py-2 text-sm text-white">
+        <button
+          onClick={() => {
+            if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
+          }}
+          className="shrink-0 font-semibold text-white/60 hover:text-white"
+        >
+          &larr; Leave
+        </button>
         <span>
           Round {view.round + 1}
           {view.finalRound ? " · final round" : ""}
