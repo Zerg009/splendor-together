@@ -10,11 +10,21 @@ import {
 } from "@splendor/engine";
 import type { PlayerView } from "@splendor/protocol";
 import { AnimatePresence } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
+import { anchors } from "../lib/flight.js";
 import type { ChatLine, GameStore } from "../lib/store.js";
-import { type TurnContext, canAfford, describeTurn, missingGems } from "../lib/turnPrompt.js";
+import {
+  type CardAffordance,
+  type TurnContext,
+  affordanceOf,
+  canAfford,
+  describeTurn,
+  missingGems,
+} from "../lib/turnPrompt.js";
 import { ActionBar, ActionPrompt, type SelectedCardActions } from "./ActionPrompt.js";
-import { type CardAffordance, CardBack, DevCard, EmptySlot } from "./DevCard.js";
+import { CardBack, DevCard, EmptySlot } from "./DevCard.js";
+import { FlightLayer, useFlights } from "./FlightLayer.js";
 import { DiscardPanel } from "./DiscardPanel.js";
 import { GameOverScreen } from "./GameOverScreen.js";
 import { NobleChoiceModal } from "./NobleChoiceModal.js";
@@ -123,10 +133,12 @@ export function Board({
   );
   const reserveFull = (me?.reserved.length ?? 0) >= view.config.maxReserved;
 
+  // Shading what you can't afford is only worth doing when a brighter card sits next to it to
+  // compare against - so only on your own turn, and only if anything at all is buyable.
+  const judging = canAct && legal.purchase.length > 0;
+
   function affordanceFor(card: EngineCard, buyableNow: boolean): CardAffordance {
-    if (buyableNow) return "buyable";
-    if (me !== undefined && canAfford(card, me)) return "affordable";
-    return "unaffordable";
+    return affordanceOf({ buyableNow, affordable: me !== undefined && canAfford(card, me), judging });
   }
 
   // ------------------------------------------------------- action bar wiring
@@ -190,168 +202,195 @@ export function Board({
 
   const emptyTokens: TokenCount = { diamond: 0, sapphire: 0, emerald: 0, ruby: 0, onyx: 0, gold: 0 };
 
+  // Where everything on the board currently is, and what is currently flying between those
+  // places. One registry per mounted board, so leaving and rejoining starts clean.
+  const registry = useMemo(() => new AnchorRegistry(), []);
+  const { flights, retire } = useFlights(view, registry);
+
   return (
     <div
       className="board-screen bg-[var(--felt)] p-2 sm:p-3"
       style={{ "--felt": theme.boardFelt } as React.CSSProperties}
     >
-      {/* ------------------------------------------------------------ header */}
-      <header className="sticky top-0 z-20 mb-2 flex shrink-0 items-center gap-2">
-        <button
-          onClick={() => {
-            if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
-          }}
-          className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-white/60 hover:bg-white/10 hover:text-white"
-        >
-          &larr; Leave
-        </button>
-        <span className="shrink-0 text-xs text-white/60">
-          Round {view.round + 1}
-          {view.finalRound ? " · final round" : ""}
-        </span>
+      <AnchorProvider value={registry}>
+        {/* ------------------------------------------------------------ header */}
+        <header className="sticky top-0 z-20 mb-2 flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => {
+              if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
+            }}
+            className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-white/60 hover:bg-white/10 hover:text-white"
+          >
+            &larr; Leave
+          </button>
+          <span className="shrink-0 text-xs text-white/60">
+            Round {view.round + 1}
+            {view.finalRound ? " · final round" : ""}
+          </span>
 
-        <div className="min-w-0 flex-1">
-          <ActionPrompt prompt={prompt} />
-        </div>
-
-        <button
-          onClick={() => setPanelOpen(true)}
-          aria-label="Open game log and chat"
-          className="shrink-0 rounded px-2 py-1 text-lg leading-none text-white/60 hover:bg-white/10 hover:text-white"
-        >
-          &#9776;
-        </button>
-      </header>
-
-      {/* -------------------------------------------------------------- board */}
-      <div className="board-grid">
-        {/* nobles */}
-        <aside className="board-left flex gap-2 overflow-auto lg:flex-col lg:items-center lg:justify-center">
-          {view.nobles.map((id) => {
-            const noble = nobleById(id);
-            const qualified =
-              me !== undefined && GEM_COLORS.every((c) => me.bonuses[c] >= noble.requires[c]);
-            return <NobleTile key={id} noble={noble} theme={theme} compact qualified={qualified} />;
-          })}
-        </aside>
-
-        {/* tiers + bank */}
-        <main className="board-center">
-          <div className="tier-stack">
-            {([3, 2, 1] as const).map((tier) => (
-              <div key={tier} className="tier-row">
-                <CardBack
-                  theme={theme}
-                  tier={tier}
-                  count={view.rows[tier].deckCount}
-                  interactive={canAct && reservableDeck(tier)}
-                  selected={selection?.kind === "deck" && selection.tier === tier}
-                  onSelect={() => setSelection({ kind: "deck", tier })}
-                />
-                <AnimatePresence initial={false}>
-                  {view.rows[tier].visible.map((cardId, index) => {
-                    if (cardId === null) return <EmptySlot key={`empty-${tier}-${index}`} />;
-                    const card = cardById(cardId);
-                    const buyNow = canAct && buyableVisible(tier, index);
-                    const selectable = canAct && (buyNow || reservableVisible(tier, index));
-                    return (
-                      <DevCard
-                        key={cardId}
-                        card={card}
-                        theme={theme}
-                        affordance={affordanceFor(card, buyNow)}
-                        selected={selection?.kind === "visible" && selection.cardId === cardId}
-                        interactive={selectable}
-                        shortfall={me !== undefined ? missingGems(card, me) : null}
-                        onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
-                      />
-                    );
-                  })}
-                </AnimatePresence>
-              </div>
-            ))}
+          <div className="min-w-0 flex-1">
+            <ActionPrompt prompt={prompt} />
           </div>
 
-          <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
-        </main>
-
-        {/* players */}
-        <aside className="board-right flex gap-2 overflow-auto lg:flex-col lg:justify-center">
-          {view.players.map((p) => (
-            <div key={p.seat} className="min-w-44 flex-1 lg:min-w-0 lg:flex-none">
-              <PlayerPanel
-                player={p}
-                name={names[p.seat] ?? `Seat ${p.seat}`}
-                theme={theme}
-                isActive={p.seat === view.active}
-                isMe={p.seat === view.seat}
-                {...(p.seat === view.seat
-                  ? {
-                      buyableReservedIds,
-                      selectedReservedId: selection?.kind === "reserved" ? selection.cardId : null,
-                      onSelectReserved: (cardId: string) => {
-                        if (canAct) setSelection({ kind: "reserved", cardId });
-                      },
-                    }
-                  : {})}
-              />
-            </div>
-          ))}
-        </aside>
-      </div>
-
-      {/* ---------------------------------------------------------- action bar */}
-      <div className="mt-2 shrink-0">
-        <ActionBar
-          theme={theme}
-          selected={buildSelectedActions()}
-          draft={draft}
-          onClearDraft={() => setDraft([])}
-          canPass={canAct && legal.canPass}
-          onPass={() => store.submitAction({ type: "pass" })}
-          disabled={pendingAction}
-        />
-      </div>
-
-      <SidePanel
-        open={panelOpen}
-        onClose={() => setPanelOpen(false)}
-        log={view.log}
-        names={names}
-        chat={chat}
-        mySeat={view.seat}
-        onSendChat={(text) => store.sendChat(text)}
-        onSendEmote={(emote) => store.sendEmote(emote)}
-      />
-
-      {errorMessage !== null && (
-        <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded bg-red-700 px-4 py-2 text-sm text-white shadow-lg">
-          {errorMessage}
-          <button onClick={onDismissError} className="ml-3 underline">
-            dismiss
+          <button
+            onClick={() => setPanelOpen(true)}
+            aria-label="Open game log and chat"
+            className="shrink-0 rounded px-2 py-1 text-lg leading-none text-white/60 hover:bg-white/10 hover:text-white"
+          >
+            &#9776;
           </button>
+        </header>
+
+        {/* -------------------------------------------------------------- board */}
+        <div className="board-grid">
+          {/* nobles */}
+          <aside className="board-left flex gap-2 overflow-auto lg:flex-col lg:items-center lg:justify-center">
+            {view.nobles.map((id) => {
+              const noble = nobleById(id);
+              const qualified =
+                me !== undefined && GEM_COLORS.every((c) => me.bonuses[c] >= noble.requires[c]);
+              return (
+                <NobleTile
+                  key={id}
+                  noble={noble}
+                  theme={theme}
+                  compact
+                  qualified={qualified}
+                  anchor={anchors.noble(id)}
+                />
+              );
+            })}
+          </aside>
+
+          {/* tiers + bank */}
+          <main className="board-center">
+            <div className="tier-stack">
+              {([3, 2, 1] as const).map((tier) => (
+                <div key={tier} className="tier-row">
+                  <CardBack
+                    theme={theme}
+                    tier={tier}
+                    count={view.rows[tier].deckCount}
+                    interactive={canAct && reservableDeck(tier)}
+                    selected={selection?.kind === "deck" && selection.tier === tier}
+                    onSelect={() => setSelection({ kind: "deck", tier })}
+                  />
+                  <AnimatePresence initial={false}>
+                    {view.rows[tier].visible.map((cardId, index) => {
+                      if (cardId === null) return <EmptySlot key={`empty-${tier}-${index}`} />;
+                      const card = cardById(cardId);
+                      const buyNow = canAct && buyableVisible(tier, index);
+                      const selectable = canAct && (buyNow || reservableVisible(tier, index));
+                      return (
+                        <DevCard
+                          key={cardId}
+                          card={card}
+                          theme={theme}
+                          affordance={affordanceFor(card, buyNow)}
+                          selected={selection?.kind === "visible" && selection.cardId === cardId}
+                          interactive={selectable}
+                          shortfall={me !== undefined ? missingGems(card, me) : null}
+                          onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
+                        />
+                      );
+                    })}
+                  </AnimatePresence>
+                </div>
+              ))}
+            </div>
+
+            <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
+          </main>
+
+          {/* players */}
+          <aside className="board-right flex gap-2 overflow-auto lg:flex-col lg:justify-center">
+            {view.players.map((p) => (
+              <div key={p.seat} className="min-w-44 flex-1 lg:min-w-0 lg:flex-none">
+                {/* Keyed on whether this seat is the active one, so the CSS pulse restarts on
+                    each handoff instead of staying stuck in its finished state. */}
+                <div
+                  key={`${p.seat}:${p.seat === view.active}`}
+                  className={p.seat === view.active ? "turn-pop" : undefined}
+                >
+                <PlayerPanel
+                  player={p}
+                  name={names[p.seat] ?? `Seat ${p.seat}`}
+                  theme={theme}
+                  isActive={p.seat === view.active}
+                  isMe={p.seat === view.seat}
+                  {...(p.seat === view.seat
+                    ? {
+                        buyableReservedIds,
+                        selectedReservedId: selection?.kind === "reserved" ? selection.cardId : null,
+                        onSelectReserved: (cardId: string) => {
+                          if (canAct) setSelection({ kind: "reserved", cardId });
+                        },
+                      }
+                    : {})}
+                />
+                </div>
+              </div>
+            ))}
+          </aside>
         </div>
-      )}
 
-      {view.phase === "discarding" && isMyTurn && (
-        <DiscardPanel
-          theme={theme}
-          tokens={me?.tokens ?? emptyTokens}
-          mustDiscard={legal.mustDiscard}
-          disabled={pendingAction}
-          onSubmit={(discard) => store.submitAction({ type: "discardTokens", tokens: discard })}
+        {/* ---------------------------------------------------------- action bar */}
+        <div className="mt-2 shrink-0">
+          <ActionBar
+            theme={theme}
+            selected={buildSelectedActions()}
+            draft={draft}
+            onClearDraft={() => setDraft([])}
+            canPass={canAct && legal.canPass}
+            onPass={() => store.submitAction({ type: "pass" })}
+            disabled={pendingAction}
+          />
+        </div>
+
+        <SidePanel
+          open={panelOpen}
+          onClose={() => setPanelOpen(false)}
+          log={view.log}
+          names={names}
+          chat={chat}
+          mySeat={view.seat}
+          onSendChat={(text) => store.sendChat(text)}
+          onSendEmote={(emote) => store.sendEmote(emote)}
         />
-      )}
 
-      {view.phase === "choosingNoble" && isMyTurn && (
-        <NobleChoiceModal
-          theme={theme}
-          nobleIds={legal.chooseNoble}
-          onChoose={(nobleId) => store.submitAction({ type: "chooseNoble", nobleId })}
-        />
-      )}
+        {errorMessage !== null && (
+          <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded bg-red-700 px-4 py-2 text-sm text-white shadow-lg">
+            {errorMessage}
+            <button onClick={onDismissError} className="ml-3 underline">
+              dismiss
+            </button>
+          </div>
+        )}
 
-      {view.phase === "finished" && <GameOverScreen view={view} names={names} onNewGame={onNewGame} />}
+        {view.phase === "discarding" && isMyTurn && (
+          <DiscardPanel
+            theme={theme}
+            tokens={me?.tokens ?? emptyTokens}
+            mustDiscard={legal.mustDiscard}
+            disabled={pendingAction}
+            onSubmit={(discard) => store.submitAction({ type: "discardTokens", tokens: discard })}
+          />
+        )}
+
+        {view.phase === "choosingNoble" && isMyTurn && (
+          <NobleChoiceModal
+            theme={theme}
+            nobleIds={legal.chooseNoble}
+            onChoose={(nobleId) => store.submitAction({ type: "chooseNoble", nobleId })}
+          />
+        )}
+
+        {view.phase === "finished" && <GameOverScreen view={view} names={names} onNewGame={onNewGame} />}
+
+        {/* Cards, tokens and nobles in transit. A fixed overlay, so it is drawn over
+            everything and is not clipped by the board's own overflow. */}
+        <FlightLayer flights={flights} theme={theme} onDone={retire} />
+      </AnchorProvider>
     </div>
   );
 }

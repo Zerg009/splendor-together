@@ -141,3 +141,32 @@ button {
     height: 150px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Turn handoff.
+   A single pulse on the panel of whoever just became active. Driven by a key
+   change on the wrapper (see Board.tsx) rather than by a class toggle, because
+   a CSS animation only restarts when the element does.
+   --------------------------------------------------------------------------- */
+
+@keyframes turn-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.turn-pop {
+  animation: turn-pop 0.45s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-pop {
+    animation: none;
+  }
+}

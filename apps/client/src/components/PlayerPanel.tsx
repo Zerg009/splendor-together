@@ -1,6 +1,8 @@
 import type { ThemePack } from "@splendor/art";
 import { GEM_COLORS, TOKEN_COLORS, cardById } from "@splendor/engine";
 import type { RedactedPlayer } from "@splendor/protocol";
+import { useAnchor } from "../lib/anchors.js";
+import { anchors } from "../lib/flight.js";
 import { HiddenReservedCard } from "./DevCard.js";
 import { GemIcon } from "./GemIcon.js";
 
@@ -64,6 +66,12 @@ export function PlayerPanel({
   const tokens = TOKEN_COLORS.filter((c) => player.tokens[c] > 0);
   const bonuses = GEM_COLORS.filter((c) => player.bonuses[c] > 0);
 
+  // Flight endpoints. Tokens, reserves and purchased cards each land in a different part of
+  // this panel, so each gets its own anchor rather than everything aiming at the panel itself.
+  const tokensAnchor = useAnchor(anchors.tokens(player.seat));
+  const reserveAnchor = useAnchor(anchors.reserve(player.seat));
+  const tableauAnchor = useAnchor(anchors.tableau(player.seat));
+
   return (
     <div
       className={`flex flex-col gap-1 rounded-lg border-2 px-2 py-1.5 transition ${
@@ -81,7 +89,10 @@ export function PlayerPanel({
       </div>
 
       {/* loose tokens */}
-      <div className="flex min-h-[16px] flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-stone-700">
+      <div
+        ref={tokensAnchor}
+        className="flex min-h-[16px] flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-stone-700"
+      >
         {tokens.length === 0 && <span className="text-stone-400">no tokens</span>}
         {tokens.map((c) => (
           <span key={c} className="inline-flex items-center gap-0.5">
@@ -104,7 +115,7 @@ export function PlayerPanel({
       )}
 
       <div className="flex items-center justify-between gap-2">
-        <div className="flex gap-1">
+        <div ref={reserveAnchor} className="flex min-h-[8px] min-w-[8px] gap-1">
           {player.reserved.map((r, i) =>
             r.hidden ? (
               <HiddenReservedCard key={`hidden-${i}`} theme={theme} tier={r.tier} />
@@ -120,7 +131,7 @@ export function PlayerPanel({
             ),
           )}
         </div>
-        <span className="shrink-0 text-[10px] text-stone-500">
+        <span ref={tableauAnchor} className="shrink-0 text-[10px] text-stone-500">
           {player.purchased.length}c
           {player.nobles.length > 0 ? ` · ${player.nobles.length}n` : ""}
         </span>

@@ -17,26 +17,30 @@ than showing a blank card.
 See "Importing an existing card pack" below for the conversion route if art arrives as a
 vector file.
 
-## Animation pass
+## Animation pass — **done**
 
-M4 added enter/exit fades and modal transitions. What the board still lacks is motion that
-*carries information* — right now cards and tokens teleport between states:
+Card flight, token arcs, noble arrival, deck refill flip and the turn-handoff pulse all ship.
+See `lib/flight.ts` (pure planning), `lib/anchors.ts` (where things are) and
+`components/FlightLayer.tsx` (the overlay that draws them travelling).
 
-- **Card flight.** A bought card should travel from its slot to the buyer's tableau; a
-  reserved one to their reserve pile. This is the single biggest readability win in a
-  multiplayer game, because it's how you see what an opponent just did without reading the
-  log.
-- **Token arcs.** Tokens taken should arc from the bank pile to the player panel, and
-  returned tokens (payment, discard) back again.
-- **Noble arrival.** A claimed noble should move to the claiming player rather than
-  vanishing from the row.
-- **Refill.** The replacement card dealt into an empty slot should flip in from the deck.
-- **Turn handoff.** A brief sweep/pulse on the newly active player's panel.
+Two notes for anyone extending it:
 
-Implementation note: these are shared-layout transitions between two different DOM subtrees,
-so they need either `motion`'s `layoutId` on a portal layer or FLIP measurements taken before
-the state swap. `layout` on `.dev-card` itself is *not* an option — it fights the
-percentage-height + `aspect-ratio` sizing (see the comment in `DevCard.tsx`).
+- `layout` on `.dev-card` is still not an option — it fights the percentage-height +
+  `aspect-ratio` sizing (see the comment in `DevCard.tsx`). That is why flights are drawn as
+  throwaway copies on a fixed overlay rather than as layout transitions.
+- A flight is immutable once resolved, and both the item and its keyframes are built outside
+  render. `motion` re-evaluates an animation when its target prop changes identity, and the
+  board re-renders often while something is in the air.
+
+Still open, if it's ever wanted: a sweep on the final-round banner, and sound.
+
+### Verifying animations in a browser
+
+Worth knowing before you waste an hour: a **minimised Chrome window stops compositing**, so
+`requestAnimationFrame` drops to roughly one frame per 500ms and every animation sits frozen on
+its first keyframe — while `document.visibilityState` still cheerfully reports `"visible"` and
+`document.hasFocus()` returns `true`. Nothing in the page can tell you this; measure the actual
+rAF rate first, and restore the window before concluding anything about motion.
 
 ## Duel mode (2 players)
 

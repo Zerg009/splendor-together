@@ -138,3 +138,34 @@ function hintFor(ctx: TurnContext): { hint?: string } {
   }
   return {};
 }
+
+/**
+ * How a card reads at a glance, Hearthstone-style. The states are mutually exclusive and
+ * ordered by precedence in `affordanceOf`.
+ */
+export type CardAffordance =
+  /** In `legalActions.purchase` - buyable this instant. Glows. */
+  | "buyable"
+  /** You could pay for it, but the rules do not allow buying right now. Faintly ringed. */
+  | "affordable"
+  /** Out of reach, and that is worth saying right now. Shaded, with a shortfall badge. */
+  | "unaffordable"
+  /** Out of reach, but saying so would add nothing. Drawn plainly. */
+  | "idle";
+
+/**
+ * `judging` is the whole point of this function. Shading a card you cannot afford only tells
+ * you something when there is a brighter card to compare it with and a decision to make - that
+ * is, on your own turn, with at least one card actually buyable. During an opponent's turn, or
+ * on your turn when nothing at all is affordable, shading all twelve cards says nothing the
+ * prompt has not already said in words, and drains the whole board to grey.
+ */
+export function affordanceOf(opts: {
+  readonly buyableNow: boolean;
+  readonly affordable: boolean;
+  readonly judging: boolean;
+}): CardAffordance {
+  if (opts.buyableNow) return "buyable";
+  if (opts.affordable) return "affordable";
+  return opts.judging ? "unaffordable" : "idle";
+}

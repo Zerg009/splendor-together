@@ -1,21 +1,12 @@
 import type { ThemePack } from "@splendor/art";
 import { GEM_COLORS, type Card as EngineCard, type Tier } from "@splendor/engine";
 import { motion } from "motion/react";
-import type { Shortfall } from "../lib/turnPrompt.js";
+import { useAnchor } from "../lib/anchors.js";
+import { anchors } from "../lib/flight.js";
+import type { CardAffordance, Shortfall } from "../lib/turnPrompt.js";
 import { GemIcon, TokenPip } from "./GemIcon.js";
 
-/**
- * How a card reads at a glance, Hearthstone-style: what you can buy right now glows, what you
- * merely could afford is ringed faintly, and what you can't afford is dimmed and can explain
- * the gap. The states are mutually exclusive and ordered by precedence in `ringFor` below.
- */
-export type CardAffordance =
-  /** In `legalActions.purchase` - buyable this instant. */
-  | "buyable"
-  /** Affordable, but it isn't your turn (or the rules block it right now). */
-  | "affordable"
-  /** You can't pay for it yet. */
-  | "unaffordable";
+export type { CardAffordance };
 
 function ringFor(affordance: CardAffordance, selected: boolean): string {
   if (selected) return "ring-4 ring-amber-400 shadow-xl shadow-amber-500/30";
@@ -49,16 +40,23 @@ export function DevCard({
 }) {
   const frame = theme.tiers[card.tier];
   const dimmed = affordance === "unaffordable" && !selected;
+  const anchorRef = useAnchor(anchors.card(card.id));
 
   return (
     // No `layout` animation here on purpose: it fights the percentage-height + aspect-ratio
-    // sizing and makes cards jitter when a row refills. Row positions are fixed anyway, so the
-    // enter/exit fade is all that's worth having.
+    // sizing and makes cards jitter when a row refills. Row positions are fixed anyway.
+    //
+    // The enter animation is a flip, not a fade, because the only time a card enters an
+    // established row is a refill off the deck - and a flip is what that looks like on a
+    // table. Exit is quick and small: the flight layer draws the card actually travelling to
+    // its new owner, so this just has to get out of its way.
     <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ duration: 0.2 }}
+      ref={anchorRef}
+      style={{ transformPerspective: 900 }}
+      initial={{ rotateY: 90, opacity: 0, scale: 0.94 }}
+      animate={{ rotateY: 0, opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.88, transition: { duration: 0.14 } }}
+      transition={{ duration: 0.34, ease: "easeOut" }}
       className={`dev-card group relative ${interactive ? "cursor-pointer" : ""}`}
     >
       <button
@@ -72,8 +70,9 @@ export function DevCard({
         style={{ background: theme.cardFace, borderColor: frame.border }}
       >
         {/* Shade rather than fade: lowering the whole card's opacity would let the green felt
-            show through and make it read as broken instead of merely out of reach. */}
-        {dimmed && <div className="pointer-events-none absolute inset-0 z-10 bg-stone-800/35" />}
+            show through and make it read as broken instead of merely out of reach. Kept light,
+            because it now only appears alongside cards that *are* buyable. */}
+        {dimmed && <div className="pointer-events-none absolute inset-0 z-10 bg-stone-800/25" />}
         {/* header: the permanent bonus this card grants, and its prestige */}
         <div className="card-points flex items-start justify-between px-[5cqh] pt-[5cqh]">
           <GemIcon theme={theme} color={card.bonus} size="1.1em" />
@@ -130,8 +129,9 @@ export function CardBack({
   readonly onSelect?: () => void;
 }) {
   const frame = theme.tiers[tier];
+  const anchorRef = useAnchor(anchors.deck(tier));
   return (
-    <div className="dev-card">
+    <div className="dev-card" ref={anchorRef}>
       <button
         type="button"
         disabled={!interactive}

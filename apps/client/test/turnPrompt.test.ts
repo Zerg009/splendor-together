@@ -1,7 +1,7 @@
 import { type Card, type LegalActions, cardById } from "@splendor/engine";
 import type { RedactedPlayer } from "@splendor/protocol";
 import { describe, expect, it } from "vitest";
-import { type TurnContext, canAfford, describeTurn, missingGems } from "../src/lib/turnPrompt.js";
+import { type TurnContext, affordanceOf, canAfford, describeTurn, missingGems } from "../src/lib/turnPrompt.js";
 
 const NAMES = ["Alice", "Bob"];
 
@@ -176,5 +176,23 @@ describe("describeTurn", () => {
   it("handles a short take when the bank has run low", () => {
     const prompt = describeTurn(ctx({ legalActions: { ...NO_ACTIONS, takeDifferent: [["ruby"]] } }), NAMES);
     expect(prompt.options).toContain("take 1 gem");
+  });
+});
+
+describe("affordanceOf", () => {
+  it("glows a card that is buyable this instant", () => {
+    expect(affordanceOf({ buyableNow: true, affordable: true, judging: true })).toBe("buyable");
+  });
+
+  it("rings a card you could pay for when the rules don't let you buy yet", () => {
+    expect(affordanceOf({ buyableNow: false, affordable: true, judging: false })).toBe("affordable");
+  });
+
+  it("shades what you can't afford while you are choosing between cards", () => {
+    expect(affordanceOf({ buyableNow: false, affordable: false, judging: true })).toBe("unaffordable");
+  });
+
+  it("leaves cards alone during someone else's turn, instead of greying the whole board", () => {
+    expect(affordanceOf({ buyableNow: false, affordable: false, judging: false })).toBe("idle");
   });
 });

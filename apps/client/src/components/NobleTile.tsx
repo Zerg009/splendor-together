@@ -1,5 +1,6 @@
 import type { ThemePack } from "@splendor/art";
 import { GEM_COLORS, type Noble } from "@splendor/engine";
+import { useAnchor } from "../lib/anchors.js";
 import { TokenPip } from "./GemIcon.js";
 
 /**
@@ -12,6 +13,7 @@ export function NobleTile({
   selectable = false,
   compact = false,
   qualified = false,
+  anchor,
   onSelect,
 }: {
   readonly noble: Noble;
@@ -20,13 +22,22 @@ export function NobleTile({
   readonly compact?: boolean;
   /** The viewing player already meets this noble's requirement. */
   readonly qualified?: boolean;
+  /**
+   * Flight anchor name, when this tile is the one on the board. Opt-in rather than derived
+   * from the noble id, because the same tile also appears in the noble-choice modal - two
+   * elements claiming one anchor name would leave the flight starting from whichever
+   * rendered last.
+   */
+  readonly anchor?: string;
   readonly onSelect?: () => void;
 }) {
   const Wrapper = selectable ? "button" : "div";
+  const anchorRef = useAnchor(anchor);
   const requirements = GEM_COLORS.filter((c) => noble.requires[c] > 0);
 
   return (
     <Wrapper
+      ref={anchorRef}
       onClick={selectable ? onSelect : undefined}
       title={`${noble.name} — ${noble.points} prestige`}
       className={`flex shrink-0 flex-col items-center gap-1 rounded-md border-2 text-center transition

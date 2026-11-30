@@ -56,6 +56,30 @@ measurement at every size from 1920×1080 down to 768×700: **no scrolling in ei
 cards centre to the exact pixel** (cards are *larger* than before at 187px on a 1366×768 screen,
 not smaller). Phones below 768px keep readable cards and scroll instead.
 
+**The board moves.** The engine has logged every action since day one, so the animation layer
+needs no new protocol: the client diffs the log it last saw against the one it just received and
+flies the difference. A bought card travels from its slot to the buyer's tableau, payment arcs
+back to the bank, taken gems lob from the piles to a player's panel one after another, a claimed
+noble walks over to whoever earned it, the replacement card flips in off the deck, and the panel
+of whoever is now up gives a single pulse. Source and destination live in different parts of the
+tree - and the source is usually unmounted by the time it is animated - so there is nothing for a
+layout animation to interpolate between. Instead `lib/anchors.ts` keeps a named index of where
+everything on the board is, snapshotted once per applied action, and `FlightLayer.tsx` draws
+throwaway copies travelling across a fixed overlay from where a thing *was* to where it now is.
+Planning what moves is pure data (`lib/flight.ts`, covered by its own tests); only the measuring
+and the drawing touch the DOM. An opponent's blind reserve flies face down, because its identity
+is genuinely secret; a reserve from the face-up row flies face up, because everyone at a real
+table watched that card leave.
+
+**Shading is now an answer to a question you are actually asking.** Dimming a card you cannot
+afford only means something when there is a brighter card beside it and a decision to make. The
+first version shaded on affordability alone, which meant that during an opponent's turn - three
+quarters of the game, at four players - the entire board sat grey for no reason. Cards are now
+shaded only on your own turn *and* only when something is actually buyable; the rest of the time
+a card you could afford gets a faint ring so you can plan ahead, and everything else is simply
+drawn. Verified live: waiting on an opponent, 0 of 12 cards shaded and 5 faintly ringed; on your
+own turn with two affordable cards, exactly 2 glowing and 10 shaded.
+
 A prompt bar above the board says what you can do — *"Your turn — buy a card (3 affordable) ·
 take 2 different gems · reserve a card"* — assembled **only** from `legalActions`, so an action
 the rules don't allow is never offered. When you can't afford anything, buying simply isn't
