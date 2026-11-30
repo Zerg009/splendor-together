@@ -1,7 +1,9 @@
 import type { RoomState } from "@splendor/protocol";
+import { buildInviteLink } from "../lib/clipboard.js";
 import type { ChatLine } from "../lib/store.js";
 import type { GameStore } from "../lib/store.js";
 import { ChatBox } from "./ChatBox.js";
+import { CopyButton } from "./CopyButton.js";
 
 export function RoomLobby({
   room,
@@ -29,9 +31,14 @@ export function RoomLobby({
             &larr; Leave
           </button>
         </div>
-        <p className="mb-4 text-center text-sm text-stone-500">
-          Share this code with your friends &mdash; {room.seats.length}/{room.maxPlayers} joined
+        <p className="mb-3 text-center text-sm text-stone-500">
+          {room.seats.length}/{room.maxPlayers} joined
         </p>
+
+        <div className="mb-4 flex justify-center gap-2">
+          <CopyButton text={room.roomCode} label={`Copy code: ${room.roomCode}`} />
+          <CopyButton text={buildInviteLink(room.roomCode)} label="Copy invite link" />
+        </div>
 
         <div className="mb-4 flex flex-col gap-2">
           {Array.from({ length: room.maxPlayers }, (_, seat) => {

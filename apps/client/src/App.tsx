@@ -1,6 +1,7 @@
 import { VECTOR_THEME } from "@splendor/art";
 import { useEffect, useMemo } from "react";
 import { Board } from "./components/Board.js";
+import { EmoteToast } from "./components/EmoteToast.js";
 import { Landing } from "./components/Landing.js";
 import { RoomLobby } from "./components/RoomLobby.js";
 import { useGameState } from "./lib/hooks.js";
@@ -38,6 +39,19 @@ export default function App() {
     return byRoom;
   }, [state.roomState]);
 
+  // A friend alt-tabbed away while waiting won't see the board, so the tab title is the one
+  // place that still reaches them: it's the only thing that changes outside the page itself.
+  useEffect(() => {
+    const view = state.playerView;
+    if (view === null || view.phase === "finished") {
+      document.title = "Splendor";
+    } else if (view.active === view.seat) {
+      document.title = "Your turn! - Splendor";
+    } else {
+      document.title = `${names[view.active] ?? "Opponent"}'s turn - Splendor`;
+    }
+  }, [state.playerView, names]);
+
   let screen: React.ReactNode;
   if (state.mySeat === null) {
     if (state.resuming) {
@@ -69,6 +83,7 @@ export default function App() {
   return (
     <>
       <ConnectionBanner status={state.status} />
+      <EmoteToast emote={state.lastEmote} names={names} />
       {screen}
     </>
   );

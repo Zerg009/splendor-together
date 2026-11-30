@@ -1,11 +1,20 @@
 import { useState } from "react";
 import type { GameStore } from "../lib/store.js";
 
+/** A `?room=` link (see CopyButton's "Copy invite link" in RoomLobby) skips typing the code. */
+function roomCodeFromLink(): string {
+  try {
+    return new URLSearchParams(window.location.search).get("room") ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export function Landing({ store, defaultName }: { readonly store: GameStore; readonly defaultName: string }) {
   const [name, setName] = useState(defaultName);
-  const [mode, setMode] = useState<"create" | "join">("create");
+  const [roomCode, setRoomCode] = useState(roomCodeFromLink);
+  const [mode, setMode] = useState<"create" | "join">(roomCode.length > 0 ? "join" : "create");
   const [playerCount, setPlayerCount] = useState<2 | 3 | 4>(2);
-  const [roomCode, setRoomCode] = useState("");
 
   const nameValid = name.trim().length > 0 && name.trim().length <= 24;
 
