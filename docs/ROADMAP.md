@@ -1,0 +1,112 @@
+# Roadmap / TODO
+
+Live state of what's done is in the README's milestone table. This file is the queue of
+things decided but not yet built, with enough notes that each one can be started cold.
+
+## M7 — illustrated card art
+
+The card layout already reserves the slot: `DevCard` takes an `artUrl` prop and renders it
+into a dedicated art region behind a translucent cost strip, so dropping art in needs no
+layout change. What's missing is the images and the `cardId -> url` mapping, which belongs
+in `packages/art` next to `theme-vector`.
+
+Needed: 90 development-card illustrations + 10 noble portraits, two sizes each (board and
+retina), WebP, plus a generated manifest so a missing or extra file fails the build rather
+than showing a blank card.
+
+See "Importing an existing card pack" below for the conversion route if art arrives as a
+vector file.
+
+## Animation pass
+
+M4 added enter/exit fades and modal transitions. What the board still lacks is motion that
+*carries information* — right now cards and tokens teleport between states:
+
+- **Card flight.** A bought card should travel from its slot to the buyer's tableau; a
+  reserved one to their reserve pile. This is the single biggest readability win in a
+  multiplayer game, because it's how you see what an opponent just did without reading the
+  log.
+- **Token arcs.** Tokens taken should arc from the bank pile to the player panel, and
+  returned tokens (payment, discard) back again.
+- **Noble arrival.** A claimed noble should move to the claiming player rather than
+  vanishing from the row.
+- **Refill.** The replacement card dealt into an empty slot should flip in from the deck.
+- **Turn handoff.** A brief sweep/pulse on the newly active player's panel.
+
+Implementation note: these are shared-layout transitions between two different DOM subtrees,
+so they need either `motion`'s `layoutId` on a portal layer or FLIP measurements taken before
+the state swap. `layout` on `.dev-card` itself is *not* an option — it fights the
+percentage-height + `aspect-ratio` sizing (see the comment in `DevCard.tsx`).
+
+## Duel mode (2 players)
+
+**Decided: add a separate "Duel" mode to the menu, selectable only at 2 players.**
+
+Important scoping note before anyone starts this: *Splendor Duel* is not a 2-player variant
+of base Splendor. It is a separate standalone game (Space Cowboys, 2022) that shares the
+theme and the buy-cards-with-gems core but replaces nearly every component. From memory, and
+**all of this must be verified against the actual rulebook before implementation**:
+
+- Tokens sit in a **5x5 grid**, not in piles; you take up to 3 from a straight line of
+  adjacent tokens, and the grid is refilled by a defined spiral order.
+- **Pearls** are an extra resource type alongside the five gems and gold.
+- **Privilege scrolls** (3 of them) let you take a single token for free; they move between
+  players in a defined way.
+- Cards carry **crowns** and **abilities** (take another turn, steal a token, take a
+  privilege, +1 bonus of the same colour) — base Splendor cards have none of this.
+- **Royal cards** replace nobles and are claimed with crowns, not bonuses.
+- **Three independent win conditions**: 20 prestige, 10 crowns, or 10 prestige in one colour.
+- Card rows and counts differ from base Splendor.
+
+So the honest estimate is a **second rules engine**, not a flag on the existing one. The good
+news is that the existing architecture is already shaped for it: the engine is a pure
+`applyAction(state, seat, action)` with no I/O, the server is generic over "a game that
+validates actions and redacts state", and the protocol already carries a per-seat view plus a
+legal-action set. A Duel engine would be a sibling package (`packages/engine-duel`) exposing
+the same shape, with the room carrying a `mode` field chosen at creation.
+
+Also to check: the card *data* for Duel is a different 73-card deck with abilities and crowns,
+so `docs/DATA-PROVENANCE.md`'s verification exercise has to be repeated from scratch for it —
+and the invariants that caught two corrupted public datasets for base Splendor won't transfer,
+because Duel has no colour-symmetry property to lean on.
+
+## Smaller queue
+
+- Spectator seats (watch a game without playing).
+- Rematch button on the end screen that keeps the same room and seats.
+- Sound effects, with a mute toggle persisted to `localStorage`.
+- Per-player turn timer, off by default.
+
+## Importing an existing card pack
+
+If artwork arrives as a vector file, the conversion route is:
+
+| Input | Tool | Notes |
+|---|---|---|
+| `.cdr` (CorelDRAW) | LibreOffice Draw, or Inkscape | Both use the same `libcdr` import filter. Reliable for files saved by CorelDRAW X3–X7; files from 2017+ often import partially or not at all, because those versions are not reverse-engineered. |
+| `.cdr` (stubborn) | CorelDRAW trial | 15-day trial opens anything and exports clean SVG/PDF. The only fully reliable reader. |
+| `.ai` / `.eps` / `.pdf` | Inkscape | Native-ish; usually lossless. |
+| `.svg` | — | Already usable. |
+
+Then, in all cases:
+
+1. Export each card as its own raster at the size it will actually be drawn, times 2 for
+   retina. Cards render at roughly 190px wide on a laptop, so 400px wide is enough; anything
+   larger is wasted bytes.
+2. Crop to the **illustration only**, not the whole card face. The client draws its own
+   frame, cost pips, bonus icon and prestige number, and layers affordance rings and the
+   shade overlay on top. A full card face as a single image would duplicate all of that and
+   break the affordance system.
+3. Convert to WebP and write a manifest mapping each file to an engine `cardId`. Matching
+   images to ids is the genuinely tedious part: identify each card by its bonus colour, its
+   cost shape and its prestige value, which together are unique across the 90.
+
+**Before using a pack of the real Splendor cards:** that artwork is Space Cowboys / Asmodee's,
+and this client is deployed publicly on GitHub Pages. The README states "All artwork here is
+original" and that claim has to stay true. Options, in order of preference:
+
+1. **Original illustrations** for the public build — the choice already made for this project.
+2. A **local-only art pack**, gitignored and never deployed, for private play among people who
+   own the physical game. The theme-pack system in `packages/art` already makes art swappable,
+   so this works without forking anything.
+3. Using the official art in the public deployment — not viable while the site is public.

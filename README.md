@@ -20,6 +20,9 @@ An online multiplayer implementation of Splendor, for playing with friends in ot
 | M6 — deploy (Pages + Cloudflare Tunnel) | **done** |
 | M7 — illustrated art pack | card art slot is in place; illustrations pending |
 
+What's queued but not built — the art pack, the animation pass, and a 2-player **Duel** mode —
+is written up in [docs/ROADMAP.md](docs/ROADMAP.md).
+
 The engine is complete and tested: all four turn actions, gold/joker payment, the 10-token
 discard, blind deck reserves, simultaneous noble choices, the final-round rule and tie-breaks.
 
