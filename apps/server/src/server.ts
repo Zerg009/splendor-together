@@ -409,7 +409,9 @@ export async function createServer(options: ServerOptions): Promise<RunningServe
   };
 }
 
-async function main(): Promise<void> {
+/** Reads the same env vars `main()` below does, so `play.ts` can reuse the exact logic
+ *  rather than re-deriving it (and risking the two drifting apart). */
+export function serverOptionsFromEnv(): ServerOptions {
   const port = Number(process.env.PORT ?? 8080);
   const envSecret = process.env.SESSION_SECRET;
   const secret =
@@ -428,7 +430,13 @@ async function main(): Promise<void> {
     .filter((s) => s.length > 0);
   const snapshotDir = process.env.SNAPSHOT_DIR ?? fileURLToPath(new URL("../data/", import.meta.url));
 
-  const server = await createServer({ port, secret, snapshotDir, allowedOrigins });
+  return { port, secret, snapshotDir, allowedOrigins };
+}
+
+async function main(): Promise<void> {
+  const options = serverOptionsFromEnv();
+  const server = await createServer(options);
+  const allowedOrigins = options.allowedOrigins ?? [];
   console.log(
     `[server] listening on :${server.port} (${allowedOrigins.length > 0 ? `origins: ${allowedOrigins.join(", ")}` : "no origin restriction"})`,
   );

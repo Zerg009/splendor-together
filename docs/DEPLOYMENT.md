@@ -20,37 +20,31 @@ Two separate things get deployed:
 4. After the first successful run (check the **Actions** tab), that URL is permanent — you
    don't touch it again unless you rename the repo.
 
-## Every session: Cloudflare Tunnel
-
-Cloudflare's free **quick tunnel** needs no Cloudflare account and no DNS setup, but hands out
-a **new random hostname every time you start it** — that's what makes it simple, and it's also
-why the client can't just have a server address baked into the one-time Pages build.
+## Every session: one command
 
 ```powershell
-# 1. Start the game server (pick a real secret; keep it between sessions if you want
-#    reconnect tokens to survive a server restart within the same session)
-cd apps\server
-$env:SESSION_SECRET = "pick-something-long-and-random"
-$env:PORT = "8080"
-pnpm start
+cloudflared --version   # one-time: winget install Cloudflare.cloudflared, then open a NEW
+                         # terminal - an already-open one won't see the updated PATH
 
-# 2. In a second terminal, start the tunnel (first run installs cloudflared via winget/choco,
-#    or download it from https://github.com/cloudflare/cloudflared/releases)
-cloudflared tunnel --url http://localhost:8080
+$env:SESSION_SECRET = "pick-something-long-and-random"   # optional; see note below
+pnpm play
 ```
 
-`cloudflared` prints a line like:
+`pnpm play` (in `apps/server`, or from the repo root) starts the game server, starts a
+Cloudflare **quick tunnel** in front of it, and prints the exact link to send your friends —
+copied to your clipboard automatically:
 
 ```
-https://random-words-1234.trycloudflare.com
+Share this link with your friends (copied to your clipboard):
+https://zerg009.github.io/splendor-together/?server=wss://random-words-1234.trycloudflare.com
 ```
 
-Take that hostname, swap `https://` for `wss://`, and append it as a `?server=` param on your
-Pages URL:
-
-```
-https://<your-username>.github.io/<repo-name>/?server=wss://random-words-1234.trycloudflare.com
-```
+A quick tunnel needs no Cloudflare account and no DNS setup, but hands out a **new random
+hostname every time it's started** — that's what makes it simple, and it's also why the client
+reads the server address from that link's `?server=` param at runtime rather than having one
+baked into the one-time Pages build (see `apps/client/src/lib/serverUrl.ts`). It can take ~10-15
+seconds after starting before the hostname actually resolves — if the link doesn't connect
+immediately, give it a moment.
 
 **Send that whole link to your friends** — the first person to open it can create the room; the
 others paste the same link and join with the room code. The `?server=` value is remembered in
@@ -58,7 +52,16 @@ each browser's local storage after the first visit, so reloading or rejoining la
 doesn't need the param again, but a **new session with a new tunnel needs a new link** (the old
 one points at a tunnel that no longer exists).
 
-When you're done, `Ctrl+C` both the tunnel and the server. Nothing is left running or exposed.
+`Ctrl+C` stops both the tunnel and the server together. Nothing is left running or exposed.
+
+Running the server and tunnel as two separate manual commands still works exactly as before, if
+you'd rather:
+
+```powershell
+cd apps\server
+pnpm start                                      # terminal 1
+cloudflared tunnel --url http://localhost:8080  # terminal 2
+```
 
 ### If you want a fixed address instead
 
@@ -80,3 +83,5 @@ doing only if these sessions become a regular thing.
 - Without `SESSION_SECRET` set, the server still runs but warns and generates a random one at
   startup — fine for a quick one-off, but it means a server restart invalidates everyone's
   reconnect tokens, forcing a fresh join.
+- `pnpm play` assumes the Pages URL above; set `PAGES_URL` to override it if you ever rename
+  the repo or host the client somewhere else.

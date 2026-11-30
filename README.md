@@ -17,7 +17,7 @@ An online multiplayer implementation of Splendor, for playing with friends in ot
 | M3 — client vertical slice | **done** |
 | M4 — UI polish, animations, phone layout | **done** |
 | M5 — lobby, chat, emotes | done early (see below) |
-| M6 — deploy (Pages + Cloudflare Tunnel) | **infra ready, not yet live** (see below) |
+| M6 — deploy (Pages + Cloudflare Tunnel) | **done** |
 | M7 — illustrated art pack | |
 
 The engine is complete and tested: all four turn actions, gold/joker payment, the 10-token
@@ -45,15 +45,22 @@ client just never displayed it until now), card/modal/turn-banner animations via
 responsive layout verified live at 390px width, and an affordability indicator computed for the
 viewing seat regardless of whose turn it is.
 
-**M6's infrastructure is built and the repo is under version control, but nothing has been
-deployed or made public yet** — that needs your decision. In place: a GitHub Pages Actions
-workflow (`.github/workflows/deploy-client.yml`) that builds the client with the right base path
-for a project site; a client that reads its server address from a `?server=` link at runtime
-(because a Cloudflare quick tunnel hands out a new random hostname every session, so nothing can
-be baked into a one-time static build); and the full runbook in
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). What's left is two things only you can do: push this
-repo to a GitHub repo of yours with Pages enabled, and — each time you want to actually play —
-start the server and a Cloudflare Tunnel on your PC and share the resulting link.
+**M6 is live.** The client is deployed and permanently reachable at
+[zerg009.github.io/splendor-together](https://zerg009.github.io/splendor-together/), built and
+published automatically by `.github/workflows/deploy-client.yml` on every push. It reads its
+server address from a `?server=` link at runtime, because a Cloudflare quick tunnel hands out a
+new random hostname every session, so nothing can be baked into a one-time static build. Starting
+a session is one command:
+
+```powershell
+cd apps/server
+pnpm play
+```
+
+This starts the server, starts a Cloudflare quick tunnel in front of it, and prints the exact
+link to send your friends (copied to your clipboard automatically). Verified live end-to-end: a
+real WebSocket game connection through an actual running tunnel. Full runbook, including the
+one-time GitHub Pages setup, in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Layout
 
