@@ -15,9 +15,9 @@ An online multiplayer implementation of Splendor, for playing with friends in ot
 | M1 — rules engine, verified dataset, test suite | **done** |
 | M2 — protocol, server, rooms, reconnect | **done** |
 | M3 — client vertical slice | **done** |
-| M4 — UI polish, animations, phone layout | next |
-| M5 — lobby, chat, emotes | mostly done early (see below) |
-| M6 — deploy (Pages + Cloudflare Tunnel) | |
+| M4 — UI polish, animations, phone layout | **done** |
+| M5 — lobby, chat, emotes | done early (see below) |
+| M6 — deploy (Pages + Cloudflare Tunnel) | **infra ready, not yet live** (see below) |
 | M7 — illustrated art pack | |
 
 The engine is complete and tested: all four turn actions, gold/joker payment, the 10-token
@@ -39,6 +39,21 @@ caught and fixed a real bug: React's StrictMode double-invokes a mount effect in
 which called `GameSocket.connect()` twice back-to-back and raced a second, still-connecting
 socket against the first — silently dropping the automatic resume-on-reload message. `connect()`
 is now idempotent; see `apps/client/src/lib/socket.ts`.
+
+**M4 (polish) is done too:** a game log panel (the engine logged every action from day one; the
+client just never displayed it until now), card/modal/turn-banner animations via `motion`, a
+responsive layout verified live at 390px width, and an affordability indicator computed for the
+viewing seat regardless of whose turn it is.
+
+**M6's infrastructure is built and the repo is under version control, but nothing has been
+deployed or made public yet** — that needs your decision. In place: a GitHub Pages Actions
+workflow (`.github/workflows/deploy-client.yml`) that builds the client with the right base path
+for a project site; a client that reads its server address from a `?server=` link at runtime
+(because a Cloudflare quick tunnel hands out a new random hostname every session, so nothing can
+be baked into a one-time static build); and the full runbook in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). What's left is two things only you can do: push this
+repo to a GitHub repo of yours with Pages enabled, and — each time you want to actually play —
+start the server and a Cloudflare Tunnel on your PC and share the resulting link.
 
 ## Layout
 
@@ -152,6 +167,8 @@ onyx = hexagon, gold = star) generated from a regular-polygon formula, so colour
 only signal for what a token or a card's cost actually is — a convention several other digital
 Splendor implementations already use for the same reason.
 
-See [docs/DATA-PROVENANCE.md](docs/DATA-PROVENANCE.md) for how the card data was verified — two of
-the five public datasets compared turned out to be corrupted, so this is worth reading before
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for how to actually get this in front of your
+friends, and [docs/DATA-PROVENANCE.md](docs/DATA-PROVENANCE.md) for how the card data was
+verified — two of the five public datasets compared turned out to be corrupted, so this is worth
+reading before
 touching `cards.ts`.
