@@ -18,7 +18,7 @@ An online multiplayer implementation of Splendor, for playing with friends in ot
 | M4 — UI polish, animations, phone layout | **done** |
 | M5 — lobby, chat, emotes | done early (see below) |
 | M6 — deploy (Pages + Cloudflare Tunnel) | **done** |
-| M7 — illustrated art pack | card art slot is in place; illustrations pending |
+| M7 — illustrated art pack | **all 45 card illustrations in**; 10 noble portraits pending |
 
 What's queued but not built — the art pack, the animation pass, and a 2-player **Duel** mode —
 is written up in [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -79,6 +79,24 @@ shaded only on your own turn *and* only when something is actually buyable; the 
 a card you could afford gets a faint ring so you can plan ahead, and everything else is simply
 drawn. Verified live: waiting on an opponent, 0 of 12 cards shaded and 5 faintly ringed; on your
 own turn with two affordable cards, exactly 2 glowing and 10 shaded.
+
+**The cards are illustrated.** All 45 card paintings are in - 15 (tier x gem colour) buckets of
+three variants, so a few cards share a picture exactly as the printed deck does. They are ours,
+generated against the brief in [tools/artgen/PROMPTS.md](tools/artgen/PROMPTS.md), which is why
+they can ship publicly at all. The one rule that governs the whole pack: **a card's colour comes
+from the materials in the scene - red brick, blue slate, verdigris copper - never from a coloured
+filter laid over it**, which is what keeps each painting looking like a painting while still
+coding its gem at a glance. Grandeur scales with tier, so a row reads as tier 3 before you read a
+single cost: quarries and workshops, then merchant houses and quays, then palaces and cathedrals.
+
+The art is full bleed with the stats layered over gradient scrims, and legibility is measured
+rather than eyeballed - `check-contrast` rebuilds what the browser composites and reports the
+WCAG ratio under the prestige numeral. That caught a pale limestone merchant house at 2.80:1,
+below the 3:1 bar for large text. The fix was not a darker scrim, which would have dimmed twenty
+good paintings to rescue one: the numeral was simply the last stat still floating unprotected, so
+it got its own pill like the cost pips already had. Worst case across all 45 is now 10.75:1.
+Verified live at 1652x880: twelve of twelve cards illustrated, no scrolling in either axis, cards
+at exactly the 7:10 ratio, rows centred to the pixel, and 670 KB fetched for a board.
 
 A prompt bar above the board says what you can do — *"Your turn — buy a card (3 affordable) ·
 take 2 different gems · reserve a card"* — assembled **only** from `legalActions`, so an action

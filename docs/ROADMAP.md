@@ -5,25 +5,26 @@ things decided but not yet built, with enough notes that each one can be started
 
 ## M7 — illustrated card art
 
-**Everything except the pictures is done and verified** (`904f3fd`). `artKeyFor` in
-`packages/art` groups the 90 cards into fifteen (tier × bonus colour) buckets with three
-variants each — 45 illustrations plus 10 noble portraits — `lib/artPack.ts` resolves a key to a
-bundled URL, `DevCard` and `NobleTile` draw the art full bleed with gradient scrims, and a card
-in flight carries its own picture. Verified live with sample art: card 170×243 at exactly the
-7:10 ratio, no scrolling in either axis, stats legible over a dark painting, and an unaffordable
-illustrated card desaturating rather than taking a scrim it would swallow.
+**All 45 card illustrations are in.** Ten noble portraits remain (prompts 46-55 in
+[../tools/artgen/QUEUE.md](../tools/artgen/QUEUE.md)).
 
-A missing illustration is not an error — that card simply renders bare, as it did before M7 — so
-the pack can land incrementally. Completeness is enforced by `test/artPack.test.ts` instead,
-which fails CI on a half-installed pack, stray files, anything over 80 KB, or a file that is not
-actually WebP.
+The pipeline is `tools/artgen`: drop images named after their art key into `inbox/`, run
+`install-art`, and it crops to 7:10, resizes, encodes WebP stepping quality down until each file
+fits the 80 KB budget, and reports what is still missing. `check-contrast` then measures whether
+the white numeral survives each new painting, and `sheet` lays a batch out as a numbered grid -
+necessary because every generator download arrives with the same filename, and one mislabelled
+file means ten cards wearing each other's pictures.
 
-**Blocked on image generation credits.** The style was chosen (see `tools/artgen/PROMPTS.md`)
-and the first illustration generated, then Canva returned `quota_exceeded` for both image
-generation *and* design creation — and since generated media has no direct download URL, the
-design step is the only way to get bytes out, so the quota blocks the whole route. Resume when
-credits reset, or generate the images anywhere else: `install-art` matches by filename alone and
-does not care what drew them.
+Worth knowing if the pack is ever redrawn:
+
+- **Colour must be diegetic.** Four approaches were compared; only "the scene is built from
+  coloured materials" keeps a painting looking like a painting while still reading as its gem.
+  A colour filter over the top reads as a filter.
+- **Anchor the continent.** `t2-ruby-c` came back as the American West - mesas and a prairie
+  schooner - because "a dusty red road, red earth" says desert unless the prompt says Europe.
+  Watch any prompt whose colour word doubles as a landscape.
+- **Partial packs are fine.** A card with no art renders on the plain face, so the pack installs
+  in stages and the completeness test reports rather than fails.
 
 ## Animation pass — **done**
 
