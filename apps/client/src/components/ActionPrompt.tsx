@@ -32,6 +32,59 @@ export function ActionPrompt({ prompt }: { readonly prompt: TurnPrompt }) {
   );
 }
 
+/** Heading colour per tone; the card itself stays cream so it reads as paper on the table. */
+const CARD_TONE: Record<TurnPrompt["tone"], string> = {
+  idle: "text-stone-500",
+  yours: "text-emerald-800",
+  urgent: "text-amber-700",
+};
+
+/**
+ * The same prompt as a reference card lying on the table, rather than a banner across the top.
+ *
+ * It renders exactly what `describeTurn` returns - that function is pure and tested and stays
+ * untouched - but as a list rather than a `·`-joined line, which is what makes it readable
+ * down a narrow column. Every option still comes from `legalActions`, so an action the rules
+ * do not currently allow is never printed here.
+ */
+export function ActionCard({ prompt }: { readonly prompt: TurnPrompt }) {
+  return (
+    <div className="action-card flex flex-col gap-1.5 rounded-lg border-2 border-stone-400/60 bg-[#fdf8ec] px-3 py-2 shadow-lg">
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={prompt.headline}
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 4 }}
+          transition={{ duration: 0.15 }}
+          className={`text-sm font-bold uppercase tracking-wide ${CARD_TONE[prompt.tone]}`}
+        >
+          {prompt.headline}
+        </motion.span>
+      </AnimatePresence>
+
+      {prompt.options.length > 0 && (
+        <ul className="flex flex-col gap-0.5 border-t border-stone-300/70 pt-1.5">
+          {prompt.options.map((option) => (
+            <li key={option} className="flex gap-1.5 text-xs leading-snug text-stone-700">
+              <span aria-hidden="true" className="text-stone-400">
+                ▸
+              </span>
+              <span>{option}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {prompt.hint !== undefined && (
+        <p className="border-t border-stone-300/70 pt-1.5 text-[11px] italic leading-snug text-stone-500">
+          {prompt.hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Spells out a payment, e.g. "pays ⬟2 ●1 ★1", so there's no doubt what a purchase costs. */
 function PaymentSummary({ theme, payment }: { readonly theme: ThemePack; readonly payment: TokenCount }) {
   const spent = TOKEN_COLORS.filter((c) => payment[c] > 0);

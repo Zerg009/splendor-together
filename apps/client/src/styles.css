@@ -173,10 +173,27 @@ button {
    Bottom band: your own tokens, your stacks and your reserves.
    --------------------------------------------------------------------------- */
 
+/*
+ * The bottom is a slim strip now: prestige and loose tokens only. Owned cards moved to the
+ * left column and reserved cards to the right, which handed roughly 66px back to the card
+ * rows - about 15px of card width at 1366x768.
+ */
 .board-you {
   margin-top: 0.5rem;
-  max-height: 7rem;
-  overflow-y: auto;
+}
+
+/* Five colour fans side by side; the column is 13rem, so 5 x 36px and their gaps fit. */
+.owned-stacks {
+  flex-wrap: nowrap;
+}
+
+/*
+ * The reserved preview is a real `DevCard`, which sizes itself from its parent's height
+ * (`height: 100%` plus `aspect-ratio`), so the parent has to state one.
+ */
+.reserved-preview {
+  width: 9.5rem;
+  height: 13.57rem;
 }
 
 /* Tablet: nobles and players become horizontal strips above/below the board. */

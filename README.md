@@ -80,20 +80,25 @@ a card you could afford gets a faint ring so you can plan ahead, and everything 
 drawn. Verified live: waiting on an opponent, 0 of 12 cards shaded and 5 faintly ringed; on your
 own turn with two affordable cards, exactly 2 glowing and 10 shaded.
 
-**The board is laid out like the physical game.** Nobles across the top as square tiles that
-show their whole portrait, the gem pool beside them, decks down the left marked with one, two
-or three dots, cards carrying prestige top-left and their bonus gem top-right with costs
-stacked as coloured discs down the lower left, opponents in a side column, and your own tokens
-and purchased cards along the bottom - stacked by colour and fanned so every card still shows
-its prestige and gem, the way they end up on a real table. The fan tightens as a stack grows
-and stops at seven with a "+N", because below about five pixels a covered card's strip stops
-being readable and the stack becomes a solid block.
+**The board is laid out like the physical game, with your own things pushed to the edges.**
+Nobles across the top as square tiles showing their whole portrait, the gem pool beside them,
+decks down the left of each row marked with one, two or three dots, and cards carrying prestige
+top-left and their bonus gem top-right with costs stacked as coloured discs down the lower
+left. Opponents sit in a side column. Your own side is three places rather than one: what you
+can do is a reference card at the top of the left column, your purchased cards fan out beneath
+it by colour, your reserved cards stack in the opposite corner, and a slim strip along the
+bottom keeps prestige and loose tokens.
 
-The nobles move into the left column on windows under 680px tall. That threshold started at
-1000px on the assumption the top strip was expensive; measuring both paths at 1371x753 put
-cards at 112px with the nobles in the column against 104px with them on top, because the strip
-already existed to hold the pool. Eight pixels was not worth withholding the layout from every
-laptop.
+Reserved cards show only their header strip, like the corner indices of a fanned hand, and
+raise the full card to their left on hover *or keyboard focus* - hover alone would leave the
+feature unreachable without a mouse. A purchased-card fan tightens as the stack grows and stops
+at fourteen with a "+N", because below about five pixels a covered card's strip stops being
+readable and the stack becomes a solid block.
+
+Moving all that off the bottom handed roughly 66px back to the card rows. Measured by
+constraining the board's height directly, cards run 97px at a 700px viewport, 113px at 768px
+and 152px at 936px, with the tier rows centred to the pixel at every size and no scrolling in
+either axis.
 
 **The board is illustrated.** All 45 card paintings and 10 noble portraits are in - 15 (tier x gem colour) buckets of
 three variants, so a few cards share a picture exactly as the printed deck does. They are ours,

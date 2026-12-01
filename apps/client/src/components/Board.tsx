@@ -15,7 +15,6 @@ import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
 import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
 import type { ChatLine, GameStore } from "../lib/store.js";
-import { useMediaQuery } from "../lib/useMediaQuery.js";
 import {
   type CardAffordance,
   type TurnContext,
@@ -24,7 +23,7 @@ import {
   describeTurn,
   missingGems,
 } from "../lib/turnPrompt.js";
-import { ActionBar, ActionPrompt, type SelectedCardActions } from "./ActionPrompt.js";
+import { ActionBar, ActionCard, type SelectedCardActions } from "./ActionPrompt.js";
 import { CardBack, DevCard, EmptySlot } from "./DevCard.js";
 import { FlightLayer, useFlights } from "./FlightLayer.js";
 import { DiscardPanel } from "./DiscardPanel.js";
@@ -34,7 +33,7 @@ import { NobleTile } from "./NobleTile.js";
 import { PlayerPanel } from "./PlayerPanel.js";
 import { SidePanel } from "./SidePanel.js";
 import { TokenBank } from "./TokenBank.js";
-import { YourArea } from "./YourArea.js";
+import { OwnedStacks, ReservedCorner, YourStrip } from "./YourArea.js";
 
 /** What the player currently has picked out, driving the action bar. */
 type Selection =
@@ -230,20 +229,6 @@ export function Board({
     );
   });
 
-  /*
-   * Nobles across the top, as on a real table. The plan hedged this behind a 1000px height
-   * because the strip looked expensive, but measuring both paths at 1371x753 put cards at
-   * 112px with the nobles in the column and 104px with them on top - eight pixels, because
-   * the strip already existed to hold the pool and the nobles only make it taller, not new.
-   * Eight pixels is not worth withholding the layout from every laptop, so the threshold is
-   * now just a floor for genuinely short windows.
-   *
-   * Decided in JS rather than with a media query and two copies in the markup: a hidden copy
-   * still mounts, and both would register `anchors.noble(id)` in a Map keyed by that string -
-   * the second mount wins silently and nobles then fly from wherever the hidden one sits.
-   */
-  const noblesOnTop = useMediaQuery("(min-height: 680px)");
-
   // Where everything on the board currently is, and what is currently flying between those
   // places. One registry per mounted board, so leaving and rejoining starts clean.
   const registry = useMemo(() => new AnchorRegistry(), []);
@@ -270,9 +255,7 @@ export function Board({
             {view.finalRound ? " · final round" : ""}
           </span>
 
-          <div className="min-w-0 flex-1">
-            <ActionPrompt prompt={prompt} />
-          </div>
+          <div className="min-w-0 flex-1" />
 
           <button
             onClick={() => setPanelOpen(true)}
@@ -285,16 +268,17 @@ export function Board({
 
         {/* --------------------------------------------- nobles + pool, up top */}
         <div className="board-top">
-          {noblesOnTop && <div className="noble-row">{nobleTiles}</div>}
+          <div className="noble-row">{nobleTiles}</div>
           <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
         </div>
 
         {/* -------------------------------------------------------------- board */}
         <div className="board-grid">
-          {/* On short screens the nobles live here instead; the column keeps the grid
-              symmetric either way, which is what holds the card rows centred. */}
-          <aside className="board-left flex gap-2 overflow-auto lg:flex-col lg:items-center lg:justify-center">
-            {!noblesOnTop && nobleTiles}
+          {/* Your turn, then your engine. The column stays 13rem and symmetric with the
+              right one, which is what holds the card rows centred to the pixel. */}
+          <aside className="board-left flex min-h-0 flex-col gap-2 overflow-y-auto">
+            <ActionCard prompt={prompt} />
+            {me !== undefined && <OwnedStacks player={me} theme={theme} />}
           </aside>
 
           {/* tiers + bank */}
@@ -338,13 +322,13 @@ export function Board({
 
           {/* Opponents only - you are in the bottom band. Rendering the local seat in both
               would put two elements under one flight anchor name. */}
-          <aside className="board-right flex gap-2 overflow-auto lg:flex-col lg:justify-center">
-            {view.players
-              .filter((p) => p.seat !== view.seat)
-              .map((p) => (
-                <div key={p.seat} className="min-w-44 flex-1 lg:min-w-0 lg:flex-none">
-                  {/* Keyed on whether this seat is the active one, so the CSS pulse restarts
-                      on each handoff instead of staying stuck in its finished state. */}
+          <aside className="board-right flex min-h-0 flex-col gap-2">
+            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+              {view.players
+                .filter((p) => p.seat !== view.seat)
+                .map((p) => (
+                  // Keyed on whether this seat is the active one, so the CSS pulse restarts
+                  // on each handoff instead of staying stuck in its finished state.
                   <div
                     key={`${p.seat}:${p.seat === view.active}`}
                     className={p.seat === view.active ? "turn-pop" : undefined}
@@ -356,24 +340,34 @@ export function Board({
                       isActive={p.seat === view.active}
                     />
                   </div>
-                </div>
-              ))}
+                ))}
+            </div>
+
+            {/* Deliberately outside the scrolling list: the hover preview reaches out to the
+                left of the stack, and an `overflow` ancestor would clip it. */}
+            {me !== undefined && (
+              <ReservedCorner
+                player={me}
+                theme={theme}
+                maxReserved={view.config.maxReserved}
+                buyableReservedIds={buyableReservedIds}
+                selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
+                onSelectReserved={(cardId: string) => {
+                  if (canAct) setSelection({ kind: "reserved", cardId });
+                }}
+              />
+            )}
           </aside>
         </div>
 
-        {/* ------------------------------------------------------- your own side */}
+        {/* ------------------------------------------------- prestige and tokens */}
         {me !== undefined && (
           <div key={`you:${view.active === view.seat}`} className={view.active === view.seat ? "turn-pop" : undefined}>
-            <YourArea
+            <YourStrip
               player={me}
               name={names[view.seat] ?? `Seat ${view.seat}`}
               theme={theme}
               isActive={view.active === view.seat}
-              buyableReservedIds={buyableReservedIds}
-              selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
-              onSelectReserved={(cardId: string) => {
-                if (canAct) setSelection({ kind: "reserved", cardId });
-              }}
             />
           </div>
         )}

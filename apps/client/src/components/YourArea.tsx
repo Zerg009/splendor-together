@@ -1,49 +1,40 @@
 import type { ThemePack } from "@splendor/art";
 import { GEM_COLORS, TOKEN_COLORS, type Card, type GemColor, cardById } from "@splendor/engine";
 import type { RedactedPlayer } from "@splendor/protocol";
+import { useState } from "react";
 import { useAnchor } from "../lib/anchors.js";
 import { cardArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
+import { DevCard } from "./DevCard.js";
 import { GemIcon, GemImage } from "./GemIcon.js";
 
 /**
- * Your own side of the table.
+ * Your own side of the table, which is three separate places rather than one band.
  *
- * Everything here used to be a line of text in a side panel - `3c · 1n` for a whole engine of
- * purchased cards. That is the one number a Splendor player reads constantly, so it gets the
- * bottom band and the physical game's treatment: cards stacked by colour, fanned so each one
- * shows its prestige and gem, exactly how they end up on a real table.
+ * Purchased cards went from `3c` in a side panel, to a cramped fan in a bottom band, to here:
+ * the left column, where a colour stack gets the column's whole height instead of 84px. What
+ * you own is the number a Splendor player reads constantly, so it gets the room. Reserved
+ * cards go to the opposite corner, and the bottom keeps only prestige and loose tokens.
  */
 
-/**
- * Width of a card in a stack. Everything else is derived from it.
- *
- * Deliberately small: this band eats height the card rows would otherwise have, and on a
- * 1366x768 laptop every 40px here costs about 9px off the width of every card on the board.
- */
-const CARD_W = 38;
+/** Width of a card in a stack. The left column is 208px, so five fans and their gaps fit. */
+const CARD_W = 36;
 const CARD_H = Math.round(CARD_W / 0.7);
 /** How much of a card peeks out below the one above it, when there is room for the full fan. */
 const FULL_STRIP = 13;
 /** A stack never grows past this, however many cards are in it. */
-const MAX_STACK_H = 84;
+const MAX_STACK_H = 240;
 /**
  * How many cards actually get fanned out.
  *
- * Without a cap the fan just keeps tightening to fit the band, and the arithmetic is brutal:
- * one colour can reach 18 cards, which works out at a 1.8px strip - the covered cards stop
- * showing their prestige entirely and the stack becomes a solid block. Past seven, the honest
- * thing is to fan seven and say how many more there are.
+ * Without a cap the fan just keeps tightening to fit, and the arithmetic is brutal: one colour
+ * can reach 18 cards, and squeezed into the old 84px band that worked out at a 1.8px strip -
+ * the covered cards stopped showing their prestige and the stack became a solid block. With
+ * the column's height this cap now sits beyond anything a real game reaches, but it is what
+ * keeps the guarantee true rather than merely usually true.
  */
-const FAN_MAX = 7;
+const FAN_MAX = 14;
 
-/**
- * How far apart to fan `count` cards.
- *
- * A fixed offset looks right for three cards and runs off the bottom of the band at eight, so
- * the fan tightens as the stack grows - which is what a player does with real cards when the
- * table runs out of room. Never looser than `FULL_STRIP`, so two cards don't drift apart.
- */
 /** How many of `total` cards are drawn; the rest become a "+N" on the top one. */
 export function fannedCount(total: number): number {
   return Math.min(total, FAN_MAX);
@@ -56,7 +47,7 @@ export function stripFor(count: number): number {
 
 /**
  * How tall a stack of `total` cards ends up. Exported so the invariant that actually matters -
- * a stack never outgrows its band, however many cards go into it - can be asserted rather
+ * a stack never outgrows its space, however many cards go into it - can be asserted rather
  * than eyeballed on whatever happened to be on screen.
  */
 export function stackHeight(total: number): number {
@@ -70,17 +61,51 @@ export const STACK_LIMIT = MAX_STACK_H;
 /** Below this a covered card's header strip stops being readable, which defeats the fan. */
 export const MIN_READABLE_STRIP = 5;
 
-function OwnedStack({ theme, colour, cards }: { readonly theme: ThemePack; readonly colour: GemColor; readonly cards: readonly Card[] }) {
+/** A card shrunk to its header strip: the painting, its prestige and its gem. */
+function MiniCard({
+  theme,
+  cardId,
+  width = CARD_W,
+}: {
+  readonly theme: ThemePack;
+  readonly cardId: string;
+  readonly width?: number;
+}) {
+  const card = cardById(cardId);
+  const art = cardArtUrl(card);
+  const ink = Math.max(8, Math.round(width * 0.26));
+  return (
+    <>
+      {art !== undefined && <img src={art} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      <div
+        className="relative flex items-center justify-between bg-white/85 px-[3px] py-[1px] leading-none"
+        style={{ fontSize: ink }}
+      >
+        <span className="font-bold text-stone-900">{card.points > 0 ? card.points : ""}</span>
+        <GemIcon theme={theme} color={card.bonus} size={ink} />
+      </div>
+    </>
+  );
+}
+
+function OwnedStack({
+  theme,
+  colour,
+  cards,
+}: {
+  readonly theme: ThemePack;
+  readonly colour: GemColor;
+  readonly cards: readonly Card[];
+}) {
   // Highest prestige last, so when the fan is capped the cards worth seeing are the ones kept.
   const shown = cards.slice(-fannedCount(cards.length));
   const hidden = cards.length - shown.length;
   const strip = stripFor(shown.length);
-  const height = stackHeight(cards.length);
 
   return (
     <div
       className="relative shrink-0"
-      style={{ width: CARD_W, height }}
+      style={{ width: CARD_W, height: stackHeight(cards.length) }}
       title={`${cards.length} ${colour} — ${cards.reduce((n, c) => n + c.points, 0)} prestige`}
     >
       {hidden > 0 && (
@@ -88,130 +113,169 @@ function OwnedStack({ theme, colour, cards }: { readonly theme: ThemePack; reado
           +{hidden}
         </span>
       )}
-      {shown.map((card, i) => {
-        const art = cardArtUrl(card);
-        return (
-          <div
-            key={card.id}
-            className="absolute left-0 overflow-hidden rounded border border-stone-900/50 shadow-sm"
-            style={{ top: i * strip, width: CARD_W, height: CARD_H, background: theme.cardFace }}
-          >
-            {art !== undefined && <img src={art} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-            <div className="relative flex items-center justify-between bg-white/85 px-[3px] py-[1px] text-[9px] leading-none">
-              <span className="font-bold text-stone-900">{card.points > 0 ? card.points : ""}</span>
-              <GemIcon theme={theme} color={colour} size={9} />
-            </div>
-          </div>
-        );
-      })}
+      {shown.map((card, i) => (
+        <div
+          key={card.id}
+          className="absolute left-0 overflow-hidden rounded border border-stone-900/50 shadow-sm"
+          style={{ top: i * strip, width: CARD_W, height: CARD_H, background: theme.cardFace }}
+        >
+          <MiniCard theme={theme} cardId={card.id} />
+        </div>
+      ))}
     </div>
   );
 }
 
-export function YourArea({
+/** Your engine: one fan per colour, side by side down the left column. */
+export function OwnedStacks({ player, theme }: { readonly player: RedactedPlayer; readonly theme: ThemePack }) {
+  const tableauAnchor = useAnchor(anchors.tableau(player.seat));
+  const owned = player.purchased.map(cardById);
+  const byColour = GEM_COLORS.map((colour) => ({
+    colour,
+    // Cheapest first, so the fan reads bottom-heavy like a hand squared up on a table.
+    cards: owned.filter((c) => c.bonus === colour).sort((a, b) => a.points - b.points),
+  })).filter((group) => group.cards.length > 0);
+
+  return (
+    <div ref={tableauAnchor} className="owned-stacks flex items-start justify-center gap-1">
+      {byColour.length === 0 && <span className="text-[11px] text-white/40">no cards yet</span>}
+      {byColour.map(({ colour, cards }) => (
+        <OwnedStack key={colour} theme={theme} colour={colour} cards={cards} />
+      ))}
+    </div>
+  );
+}
+
+/** Thumbnail width in the reserved corner, and the slice of each card left visible. */
+const RESERVE_W = 62;
+const RESERVE_H = Math.round(RESERVE_W / 0.7);
+const RESERVE_STRIP = 26;
+
+/**
+ * Reserved cards, stacked in the corner with a full-size preview on hover.
+ *
+ * Three at most - that is the rule - so the stack stays small and the preview has room beside
+ * it. The preview is a real `DevCard` rather than a scaled-up thumbnail, so what you study
+ * while deciding is exactly the card you will see on the board.
+ *
+ * Hover is not the only way in: the thumbnails are buttons, so keyboard focus raises the
+ * preview too, and on a touch device the first tap selects the card - which is the action you
+ * were reaching for anyway.
+ */
+export function ReservedCorner({
+  player,
+  theme,
+  maxReserved,
+  buyableReservedIds,
+  selectedReservedId,
+  onSelectReserved,
+}: {
+  readonly player: RedactedPlayer;
+  readonly theme: ThemePack;
+  readonly maxReserved: number;
+  readonly buyableReservedIds: ReadonlySet<string>;
+  readonly selectedReservedId: string | null;
+  readonly onSelectReserved: (cardId: string) => void;
+}) {
+  const reserveAnchor = useAnchor(anchors.reserve(player.seat));
+  const [preview, setPreview] = useState<string | null>(null);
+
+  const mine = player.reserved.flatMap((r) => (r.hidden ? [] : [r.cardId]));
+  const stackH = mine.length > 0 ? (mine.length - 1) * RESERVE_STRIP + RESERVE_H : 10;
+
+  return (
+    <div className="reserved-corner flex flex-col items-end gap-1">
+      <span className="text-[10px] font-semibold uppercase tracking-wide text-white/45">
+        reserved {mine.length}/{maxReserved}
+      </span>
+      <div className="relative" style={{ width: RESERVE_W, height: stackH }} ref={reserveAnchor}>
+        {mine.map((cardId, i) => (
+          <button
+            key={cardId}
+            type="button"
+            onClick={() => onSelectReserved(cardId)}
+            onMouseEnter={() => setPreview(cardId)}
+            onMouseLeave={() => setPreview((c) => (c === cardId ? null : c))}
+            onFocus={() => setPreview(cardId)}
+            onBlur={() => setPreview((c) => (c === cardId ? null : c))}
+            title={`Reserved: tier ${theme.tiers[cardById(cardId).tier].label} ${cardById(cardId).bonus}`}
+            className={`absolute right-0 overflow-hidden rounded border-2 shadow-md transition hover:-translate-x-1
+              ${selectedReservedId === cardId ? "ring-2 ring-amber-400" : ""}
+              ${buyableReservedIds.has(cardId) ? "ring-2 ring-emerald-400" : ""}`}
+            style={{
+              top: i * RESERVE_STRIP,
+              width: RESERVE_W,
+              height: RESERVE_H,
+              zIndex: i,
+              background: theme.cardFace,
+              borderColor: theme.tiers[cardById(cardId).tier].border,
+            }}
+          >
+            <MiniCard theme={theme} cardId={cardId} width={RESERVE_W} />
+          </button>
+        ))}
+
+        {/*
+          Full scale, to the left of the stack and anchored to its *bottom*. Anchored to the
+          top it ran straight off the bottom of the screen, because the stack already sits in
+          the bottom corner and the preview is taller than it.
+        */}
+        {preview !== null && (
+          <div className="reserved-preview pointer-events-none absolute bottom-0 right-full z-30 mr-2">
+            <DevCard
+              card={cardById(preview)}
+              theme={theme}
+              affordance="idle"
+              // `exactOptionalPropertyTypes` forbids passing an explicit `undefined`, so a
+              // card with no illustration has to omit the prop rather than hand it nothing.
+              {...(() => {
+                const art = cardArtUrl(cardById(preview));
+                return art === undefined ? {} : { artUrl: art };
+              })()}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The slim bottom strip: who you are, what you have scored, and what is in your hand. */
+export function YourStrip({
   player,
   name,
   theme,
   isActive,
-  selectedReservedId,
-  buyableReservedIds,
-  onSelectReserved,
 }: {
   readonly player: RedactedPlayer;
   readonly name: string;
   readonly theme: ThemePack;
   readonly isActive: boolean;
-  readonly selectedReservedId: string | null;
-  readonly buyableReservedIds: ReadonlySet<string>;
-  readonly onSelectReserved: (cardId: string) => void;
 }) {
   const tokensAnchor = useAnchor(anchors.tokens(player.seat));
-  const tableauAnchor = useAnchor(anchors.tableau(player.seat));
-  const reserveAnchor = useAnchor(anchors.reserve(player.seat));
-
-  const owned = player.purchased.map(cardById);
-  const byColour = GEM_COLORS.map((colour) => ({
-    colour,
-    // Cheapest first so the fan reads bottom-heavy, like a hand squared up on a table.
-    cards: owned.filter((c) => c.bonus === colour).sort((a, b) => a.points - b.points),
-  })).filter((group) => group.cards.length > 0);
-
   const tokens = TOKEN_COLORS.filter((c) => player.tokens[c] > 0);
 
   return (
     <section
-      className={`board-you flex shrink-0 items-start gap-3 rounded-lg border-2 px-3 py-2 transition ${
+      className={`board-you flex shrink-0 items-center gap-4 rounded-lg border-2 px-3 py-1.5 transition ${
         isActive ? "border-amber-400 bg-amber-50/95" : "border-stone-300/50 bg-white/85"
       }`}
     >
-      {/* who, and the only number that wins the game */}
-      <div className="flex w-24 shrink-0 flex-col gap-1">
-        <span className="truncate text-xs font-semibold text-stone-800">{name} (you)</span>
-        <span className="text-lg font-bold leading-none text-stone-900">
-          {player.points}
-          <span className="ml-1 text-[10px] font-medium text-stone-500">prestige</span>
-        </span>
-      </div>
+      <span className="shrink-0 truncate text-xs font-semibold text-stone-800">{name} (you)</span>
+      <span className="shrink-0 text-lg font-bold leading-none text-stone-900">
+        {player.points}
+        <span className="ml-1 text-[10px] font-medium text-stone-500">prestige</span>
+      </span>
 
-      {/* tokens in hand */}
-      <div ref={tokensAnchor} className="flex min-h-[32px] w-36 shrink-0 flex-wrap content-start gap-1">
+      <div ref={tokensAnchor} className="flex min-h-[26px] flex-1 flex-wrap items-center gap-1.5">
         {tokens.length === 0 && <span className="text-[11px] text-stone-400">no tokens</span>}
         {tokens.map((c) => (
           <span key={c} className="inline-flex items-center gap-0.5 rounded-full bg-black/5 px-1 py-0.5">
-            <GemImage theme={theme} color={c} size={16} />
-            <span className="text-[11px] font-bold text-stone-800">{player.tokens[c]}</span>
+            <GemImage theme={theme} color={c} size={18} />
+            <span className="text-xs font-bold text-stone-800">{player.tokens[c]}</span>
           </span>
         ))}
-      </div>
-
-      {/* the engine */}
-      <div ref={tableauAnchor} className="flex min-h-[32px] flex-1 items-start gap-2 overflow-x-auto">
-        {byColour.length === 0 && <span className="text-[11px] text-stone-400">no cards yet</span>}
-        {byColour.map(({ colour, cards }) => (
-          <OwnedStack key={colour} theme={theme} colour={colour} cards={cards} />
-        ))}
-      </div>
-
-      {/* reserved, still yours to buy */}
-      <div ref={reserveAnchor} className="flex shrink-0 items-start gap-1">
-        {player.reserved.map((r, i) =>
-          r.hidden ? null : (
-            <button
-              key={r.cardId}
-              type="button"
-              onClick={() => onSelectReserved(r.cardId)}
-              title={`Reserved: ${cardById(r.cardId).bonus}`}
-              className={`relative overflow-hidden rounded border transition hover:-translate-y-0.5
-                ${selectedReservedId === r.cardId ? "ring-2 ring-amber-400" : ""}
-                ${buyableReservedIds.has(r.cardId) ? "ring-2 ring-emerald-400" : ""}`}
-              style={{ width: CARD_W, height: CARD_H, borderColor: theme.tiers[cardById(r.cardId).tier].border }}
-            >
-              <ReservedFace theme={theme} cardId={r.cardId} />
-            </button>
-          ),
-        ) }
-        {player.reserved.length === 0 && (
-          <span className="self-center text-[11px] text-stone-400" title="You may hold up to three">
-            none reserved
-          </span>
-        )}
-        {/* A hidden reserve can only belong to someone else, so there is nothing to draw here;
-            the key keeps React happy if the view ever changes shape. */}
       </div>
     </section>
-  );
-}
-
-function ReservedFace({ theme, cardId }: { readonly theme: ThemePack; readonly cardId: string }) {
-  const card = cardById(cardId);
-  const art = cardArtUrl(card);
-  return (
-    <>
-      {art !== undefined && <img src={art} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-      <div className="relative flex items-center justify-between bg-white/85 px-[3px] py-[1px] text-[9px] leading-none">
-        <span className="font-bold text-stone-900">{card.points > 0 ? card.points : ""}</span>
-        <GemIcon theme={theme} color={card.bonus} size={9} />
-      </div>
-    </>
   );
 }

@@ -127,9 +127,21 @@ export function CostDisc({
       title={`${count} ${color}`}
     >
       <span className="relative">{count}</span>
+      {/*
+        0.95em, not the 0.66em this started at. Proportionally the smaller one matched the
+        printed card, but a printed card is 63mm and ours is roughly 120px, so it landed at
+        about 10px on screen and simply could not be read. The disc itself cannot grow - four
+        colours is the worst case and four discs already fill the card's lower left - so the
+        gem grows inside it instead.
+      */}
       <span
-        className="pointer-events-none absolute right-0 top-1/2 flex w-[0.66em] -translate-y-1/2 translate-x-[42%] items-center justify-center"
-        style={{ filter: "drop-shadow(0 0 0.06em rgb(0 0 0 / 0.75))" }}
+        className="pointer-events-none absolute right-0 top-1/2 flex w-[0.95em] -translate-y-1/2 translate-x-[38%] items-center justify-center rounded-full"
+        style={{
+          // A pale rim and a shadow: the stone has to separate from the white ring it rides on
+          // *and* from the painting behind the card.
+          boxShadow: "0 0 0 0.06em rgb(255 255 255 / 0.9), 0 0 0.12em 0.06em rgb(0 0 0 / 0.55)",
+          background: "rgb(255 255 255 / 0.9)",
+        }}
         aria-hidden="true"
       >
         {gem === undefined ? (
