@@ -33,8 +33,8 @@ export function DevCard({
   readonly interactive?: boolean;
   /** What you still lack, shown on hover/selection. Null when you can afford the card. */
   readonly shortfall?: Shortfall | null;
-  /** Illustration for this card. Not wired yet - the art pack (M7) supplies these later, and
-   *  the layout already reserves the slot so dropping art in needs no further change. */
+  /** Illustration for this card, from `lib/artPack.ts`. Optional throughout: a card with no
+   *  art renders on the plain face, which is how the whole board looked before M7. */
   readonly artUrl?: string;
   readonly onSelect?: () => void;
 }) {
@@ -106,8 +106,18 @@ export function DevCard({
           <span className={hasArt ? "rounded-md bg-white/85 p-[2cqh] leading-none" : "leading-none"}>
             <GemIcon theme={theme} color={card.bonus} size="1.1em" />
           </span>
+          {/* Over art the numeral gets its own dark pill, matching the cost pips below. It used
+              to float with only the scrim and a text-shadow behind it, which measured fine on
+              dark paintings and failed on a pale limestone one at 2.80:1. Backing it means no
+              future illustration can break it, and it costs nothing on the dark ones. */}
           {card.points > 0 && (
-            <span className={`font-bold ${hasArt ? "text-white" : "text-stone-700"}`}>{card.points}</span>
+            <span
+              className={`font-bold leading-none ${
+                hasArt ? "rounded-md bg-black/60 px-[4cqh] py-[2cqh] text-white" : "text-stone-700"
+              }`}
+            >
+              {card.points}
+            </span>
           )}
         </div>
 

@@ -19,6 +19,8 @@ const CARDS = resolve(import.meta.dirname, "..", "..", "..", "apps", "client", "
 
 /** Mirrors `.card-points` in DevCard: top-right, from 5cqh down, 15cqh tall. */
 const NUMERAL = { left: 0.74, right: 0.95, top: 0.05, bottom: 0.2 };
+/** Mirrors the numeral's own backing pill: bg-black/60, same as the cost pips. */
+const PILL_ALPHA = 0.6;
 /** Mirrors the top scrim: h-[30cqh], from-black/70 via-black/25 to-transparent. */
 const SCRIM_HEIGHT = 0.3;
 const SCRIM_STOPS: readonly (readonly [number, number])[] = [
@@ -72,9 +74,11 @@ async function measure(file: string): Promise<{ ratio: number; luminance: number
     const alpha = yFraction >= SCRIM_HEIGHT ? 0 : scrimAlpha(yFraction / SCRIM_HEIGHT);
     for (let col = 0; col < x1 - x0; col += 1) {
       const i = (row * (x1 - x0) + col) * 3;
-      const r = (data[i] ?? 0) * (1 - alpha);
-      const g = (data[i + 1] ?? 0) * (1 - alpha);
-      const b = (data[i + 2] ?? 0) * (1 - alpha);
+      // Scrim first, then the numeral's pill on top of it - the order the browser paints.
+      const transmitted = (1 - alpha) * (1 - PILL_ALPHA);
+      const r = (data[i] ?? 0) * transmitted;
+      const g = (data[i + 1] ?? 0) * transmitted;
+      const b = (data[i + 2] ?? 0) * transmitted;
       sum += 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
       count += 1;
     }
