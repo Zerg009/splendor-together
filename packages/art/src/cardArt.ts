@@ -1,4 +1,14 @@
-import { CARDS, GEM_COLORS, NOBLES, TIERS, type Card, type Noble } from "@splendor/engine";
+import {
+  CARDS,
+  GEM_COLORS,
+  NOBLES,
+  TIERS,
+  TOKEN_COLORS,
+  type Card,
+  type Noble,
+  type Tier,
+  type TokenColor,
+} from "@splendor/engine";
 
 /**
  * Which illustration belongs on which card.
@@ -61,3 +71,24 @@ export const CARD_ART_KEYS: readonly ArtKey[] = TIERS.flatMap((tier) =>
 
 /** Every noble art key that must exist. */
 export const NOBLE_ART_KEYS: readonly ArtKey[] = NOBLES.map((noble) => noble.id);
+
+/**
+ * Gem and deck-back art.
+ *
+ * Generated gem images are used only where they are large enough to repay the pixels - the
+ * token pool and a card's bonus corner. Everywhere smaller (cost pips, noble requirements,
+ * a player's token counts) keeps the `theme-vector` polygons, which stay crisp at 10px and
+ * are what carries the colourblind guarantee.
+ */
+export const GEM_ART_KEYS: readonly ArtKey[] = TOKEN_COLORS;
+
+export function gemArtKey(colour: TokenColor): ArtKey {
+  return colour;
+}
+
+/** One back per tier. Without them a deck falls back to its flat tier colour. */
+export const BACK_ART_KEYS: readonly ArtKey[] = TIERS.map((tier) => `t${tier}`);
+
+export function backArtKey(tier: Tier): ArtKey {
+  return `t${tier}`;
+}

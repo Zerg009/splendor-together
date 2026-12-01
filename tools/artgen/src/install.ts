@@ -1,6 +1,6 @@
 import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
-import { CARD_ART_KEYS, NOBLE_ART_KEYS } from "@splendor/art";
+import { BACK_ART_KEYS, CARD_ART_KEYS, GEM_ART_KEYS, NOBLE_ART_KEYS } from "@splendor/art";
 import sharp from "sharp";
 
 /**
@@ -29,6 +29,10 @@ const CARD_WIDTH = 480;
  * plenty and keeps these well under the size budget.
  */
 const NOBLE_WIDTH = 320;
+/** Gems are square and drawn at 26px in the pool; 96 covers that comfortably. */
+const GEM_WIDTH = 96;
+/** A deck back is card-shaped but flat decorative work, so it needs far less detail. */
+const BACK_WIDTH = 360;
 /** Starting WebP quality. Lowered per-image when needed - see `encodeWithinBudget`. */
 const QUALITY = 80;
 /** Matches the ceiling enforced by apps/client/test/artPack.test.ts. */
@@ -40,7 +44,7 @@ const DEFAULT_SOURCE = resolve(import.meta.dirname, "..", "inbox");
 const ACCEPTED = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 
 interface Target {
-  readonly folder: "cards" | "nobles";
+  readonly folder: "cards" | "nobles" | "gems" | "backs";
   readonly width: number;
   readonly height: number;
   /**
@@ -72,6 +76,14 @@ function targetFor(key: string): Target | null {
       position: "top",
     };
   }
+  if (GEM_ART_KEYS.includes(key)) {
+    // Square and centred: the gem is generated alone on a white ground, so the middle is the
+    // only part worth keeping and `attention` would only wander off it.
+    return { folder: "gems", width: GEM_WIDTH, height: GEM_WIDTH, position: "centre" };
+  }
+  if (BACK_ART_KEYS.includes(key)) {
+    return { folder: "backs", width: BACK_WIDTH, height: Math.round(BACK_WIDTH / CARD_RATIO), position: "centre" };
+  }
   return null;
 }
 
@@ -92,8 +104,9 @@ async function main(): Promise<void> {
   console.log(`reading ${sourceDir}
 `);
 
-  await mkdir(join(CLIENT_ART, "cards"), { recursive: true });
-  await mkdir(join(CLIENT_ART, "nobles"), { recursive: true });
+  for (const folder of ["cards", "nobles", "gems", "backs"]) {
+    await mkdir(join(CLIENT_ART, folder), { recursive: true });
+  }
 
   const unknown: string[] = [];
   const written: string[] = [];
@@ -166,20 +179,26 @@ async function reportProgress(): Promise<void> {
     }
   };
 
-  const cards = await installed("cards");
-  const nobles = await installed("nobles");
-  const missingCards = CARD_ART_KEYS.filter((k) => !cards.has(k));
-  const missingNobles = NOBLE_ART_KEYS.filter((k) => !nobles.has(k));
+  const groups = [
+    { label: "cards", keys: CARD_ART_KEYS, have: await installed("cards") },
+    { label: "nobles", keys: NOBLE_ART_KEYS, have: await installed("nobles") },
+    { label: "gems", keys: GEM_ART_KEYS, have: await installed("gems") },
+    { label: "backs", keys: BACK_ART_KEYS, have: await installed("backs") },
+  ];
 
   console.log(`
-pack: ${cards.size}/${CARD_ART_KEYS.length} cards, ${nobles.size}/${NOBLE_ART_KEYS.length} nobles`);
-  if (missingCards.length === 0 && missingNobles.length === 0) {
+pack: ${groups.map((g) => `${g.have.size}/${g.keys.length} ${g.label}`).join(", ")}`);
+
+  const missing = groups.map((g) => ({ label: g.label, keys: g.keys.filter((k) => !g.have.has(k)) }));
+  const total = missing.reduce((n, g) => n + g.keys.length, 0);
+  if (total === 0) {
     console.log("complete.");
     return;
   }
-  console.log(`still to draw (${missingCards.length + missingNobles.length}):`);
-  if (missingCards.length > 0) console.log(`  ${missingCards.join(" ")}`);
-  if (missingNobles.length > 0) console.log(`  ${missingNobles.join(" ")}`);
+  console.log(`still to draw (${total}):`);
+  for (const g of missing) {
+    if (g.keys.length > 0) console.log(`  ${g.label}: ${g.keys.join(" ")}`);
+  }
 }
 
 await main();

@@ -103,13 +103,80 @@ button {
   font-size: 9cqh;
   line-height: 1;
 }
-.card-deck-label {
-  font-size: 26cqh;
+.card-cost {
+  /* Sizes the cost discs, which take their width from their own font-size. */
+  font-size: 11cqh;
+  line-height: 1;
+}
+.card-deck-dots {
+  font-size: 9cqh;
   line-height: 1;
 }
 .card-deck-count {
   font-size: 8cqh;
   line-height: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   Top strip: nobles and the gem pool, where they sit at a real table.
+   --------------------------------------------------------------------------- */
+
+.board-top {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.noble-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/*
+ * A noble is square. The previous tile was 80x50, which showed a letterbox sliver of a
+ * 320x457 portrait - a face needs roughly as much height as width to survive.
+ */
+.noble-tile {
+  container-type: size;
+  aspect-ratio: 1;
+}
+
+.noble-row .noble-tile {
+  height: 6rem;
+}
+
+.board-left .noble-tile {
+  width: 7rem;
+}
+
+/*
+ * Sized so the tallest noble still fits. The worst case is three requirement discs, and a
+ * disc is 1.55em wide, so the column alone costs 3 x 1.55F plus its gaps - at the 17cqh this
+ * started on, that overflowed the tile and clipped the bottom disc clean off.
+ *   10 (padding) + 20 (points) + 3 (gap) + 3.3 x 1.55F <= 100  ->  F <= 13cqh
+ */
+.noble-points {
+  font-size: 20cqh;
+  line-height: 1;
+}
+
+.noble-cost {
+  font-size: 12cqh;
+  line-height: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   Bottom band: your own tokens, your stacks and your reserves.
+   --------------------------------------------------------------------------- */
+
+.board-you {
+  margin-top: 0.5rem;
+  max-height: 7rem;
+  overflow-y: auto;
 }
 
 /* Tablet: nobles and players become horizontal strips above/below the board. */

@@ -80,6 +80,21 @@ a card you could afford gets a faint ring so you can plan ahead, and everything 
 drawn. Verified live: waiting on an opponent, 0 of 12 cards shaded and 5 faintly ringed; on your
 own turn with two affordable cards, exactly 2 glowing and 10 shaded.
 
+**The board is laid out like the physical game.** Nobles across the top as square tiles that
+show their whole portrait, the gem pool beside them, decks down the left marked with one, two
+or three dots, cards carrying prestige top-left and their bonus gem top-right with costs
+stacked as coloured discs down the lower left, opponents in a side column, and your own tokens
+and purchased cards along the bottom - stacked by colour and fanned so every card still shows
+its prestige and gem, the way they end up on a real table. The fan tightens as a stack grows
+and stops at seven with a "+N", because below about five pixels a covered card's strip stops
+being readable and the stack becomes a solid block.
+
+The nobles move into the left column on windows under 680px tall. That threshold started at
+1000px on the assumption the top strip was expensive; measuring both paths at 1371x753 put
+cards at 112px with the nobles in the column against 104px with them on top, because the strip
+already existed to hold the pool. Eight pixels was not worth withholding the layout from every
+laptop.
+
 **The board is illustrated.** All 45 card paintings and 10 noble portraits are in - 15 (tier x gem colour) buckets of
 three variants, so a few cards share a picture exactly as the printed deck does. They are ours,
 generated against the brief in [tools/artgen/PROMPTS.md](tools/artgen/PROMPTS.md), which is why

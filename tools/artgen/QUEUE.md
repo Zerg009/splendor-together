@@ -250,3 +250,45 @@ Standing instruction for this section, paste once:
 
 ### 55 — `elisabeth`
 > A delicate young archduchess in pale ivory and silver brocade with a pearl-set headdress and a fine lace ruff, fair hair, a gentle reserved expression.
+
+---
+
+## Gems and deck backs — 9
+
+Used only where they are large enough to repay the pixels: the token pool and a card's bonus
+corner. Every smaller pip keeps the vector polygons, which stay crisp at 10px and are what
+carries the colourblind guarantee.
+
+**Flat pure-white background, no transparency.** Every place a gem is drawn already sits on a
+light chip or a white disc, so the white simply disappears — and asking a generator for real
+alpha is unreliable. Six distinct cuts, so shape identifies the gem even in greyscale.
+
+### 56 — `diamond`
+> A single colourless white diamond, round brilliant cut with a pointed pavilion, seen from slightly above, bright facets and cool highlights, centred on a flat pure white background, no shadow, square image, no text.
+
+### 57 — `sapphire`
+> A single deep blue sapphire, smooth oval cabochon with a polished dome and no facets, rich royal blue with a soft highlight, centred on a flat pure white background, no shadow, square image, no text.
+
+### 58 — `emerald`
+> A single green emerald, rectangular step cut with bevelled corners, standing upright, deep vivid green with clear internal planes, centred on a flat pure white background, no shadow, square image, no text.
+
+### 59 — `ruby`
+> A single red ruby, cushion cut, a rounded square with many small facets, deep crimson with bright internal fire, centred on a flat pure white background, no shadow, square image, no text.
+
+### 60 — `onyx`
+> A single black onyx stone, flat hexagonal polished slab, glossy jet black with a single sharp highlight along one edge, centred on a flat pure white background, no shadow, square image, no text.
+
+### 61 — `gold`
+> A single irregular gold nugget, rough organic lump of pure yellow gold with a bright polished sheen, centred on a flat pure white background, no shadow, square image, no text.
+
+Deck backs — portrait, painterly like the card art. The tier is drawn as dots over the top, so
+the back itself carries no numbering.
+
+### 62 — `t1`
+> An ornate Renaissance card back in deep green and gold, a symmetrical engraved border framing a plain centre, flat decorative design, painterly oil texture, vertical, no text, no lettering, no numbers.
+
+### 63 — `t2`
+> An ornate Renaissance card back in rich gold and amber, a symmetrical engraved border framing a plain centre, flat decorative design, painterly oil texture, vertical, no text, no lettering, no numbers.
+
+### 64 — `t3`
+> An ornate Renaissance card back in deep blue and silver, a symmetrical engraved border framing a plain centre, flat decorative design, painterly oil texture, vertical, no text, no lettering, no numbers.

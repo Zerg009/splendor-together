@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { CARD_ART_KEYS, NOBLE_ART_KEYS } from "@splendor/art";
+import { BACK_ART_KEYS, CARD_ART_KEYS, GEM_ART_KEYS, NOBLE_ART_KEYS } from "@splendor/art";
 
 /**
  * Checks QUEUE.md against the real art keys.
@@ -12,7 +12,7 @@ import { CARD_ART_KEYS, NOBLE_ART_KEYS } from "@splendor/art";
 const queuePath = resolve(import.meta.dirname, "..", "QUEUE.md");
 const keys = [...readFileSync(queuePath, "utf8").matchAll(/^### \d+ [-—] `([^`]+)`$/gm)].map((m) => m[1]);
 
-const expected = [...CARD_ART_KEYS, ...NOBLE_ART_KEYS];
+const expected = [...CARD_ART_KEYS, ...NOBLE_ART_KEYS, ...GEM_ART_KEYS, ...BACK_ART_KEYS];
 const missing = expected.filter((k) => !keys.includes(k));
 const unknown = keys.filter((k) => k !== undefined && !expected.includes(k));
 const duplicated = keys.filter((k, i) => keys.indexOf(k) !== i);

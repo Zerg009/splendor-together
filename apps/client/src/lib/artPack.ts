@@ -1,5 +1,5 @@
-import { artKeyFor, nobleArtKey } from "@splendor/art";
-import type { Card, Noble } from "@splendor/engine";
+import { artKeyFor, backArtKey, gemArtKey, nobleArtKey } from "@splendor/art";
+import type { Card, Noble, Tier, TokenColor } from "@splendor/engine";
 
 /**
  * Art keys to loadable URLs.
@@ -25,6 +25,18 @@ const NOBLE_FILES = import.meta.glob("../art/nobles/*.webp", {
   import: "default",
 }) as Record<string, string>;
 
+const GEM_FILES = import.meta.glob("../art/gems/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+}) as Record<string, string>;
+
+const BACK_FILES = import.meta.glob("../art/backs/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+}) as Record<string, string>;
+
 /** `../art/cards/t1-ruby-a.webp` -> `t1-ruby-a`. */
 function byKey(files: Record<string, string>): ReadonlyMap<string, string> {
   const map = new Map<string, string>();
@@ -37,6 +49,8 @@ function byKey(files: Record<string, string>): ReadonlyMap<string, string> {
 
 const CARD_ART = byKey(CARD_FILES);
 const NOBLE_ART = byKey(NOBLE_FILES);
+const GEM_ART = byKey(GEM_FILES);
+const BACK_ART = byKey(BACK_FILES);
 
 export function cardArtUrl(card: Card): string | undefined {
   return CARD_ART.get(artKeyFor(card));
@@ -44,6 +58,19 @@ export function cardArtUrl(card: Card): string | undefined {
 
 export function nobleArtUrl(noble: Noble): string | undefined {
   return NOBLE_ART.get(nobleArtKey(noble));
+}
+
+/**
+ * A photographed gem, for the places big enough to show one: the token pool and a card's
+ * bonus corner. Smaller pips keep the vector polygons - see `GEM_ART_KEYS`.
+ */
+export function gemArtUrl(colour: TokenColor): string | undefined {
+  return GEM_ART.get(gemArtKey(colour));
+}
+
+/** A deck's back. Without one the deck shows its flat tier colour, which still reads. */
+export function backArtUrl(tier: Tier): string | undefined {
+  return BACK_ART.get(backArtKey(tier));
 }
 
 /** Whether any art shipped at all - lets the board skip art-specific styling entirely. */

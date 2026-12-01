@@ -1,11 +1,17 @@
 import type { ThemePack } from "@splendor/art";
 import { GEM_COLORS, type Noble } from "@splendor/engine";
 import { useAnchor } from "../lib/anchors.js";
-import { TokenPip } from "./GemIcon.js";
+import { CostDisc } from "./GemIcon.js";
 
 /**
- * `compact` is the side-column form used on the board, where vertical space is the scarce
- * resource; the full form is for the noble-choice modal, where the name matters more.
+ * A noble tile, laid out like the printed one: prestige top left, requirements stacked down
+ * the left, portrait filling the rest.
+ *
+ * `compact` is the square board tile; the full form is for the noble-choice modal, where the
+ * name matters more. The square shape is the point of the compact one - the previous version
+ * was 80x50, which showed a letterbox sliver of a 320x457 painting under a scrim dark at both
+ * ends, so what reached the screen was a grey rectangle with "3 pt" on it. A portrait needs
+ * to be roughly as tall as it is wide before a face survives.
  */
 export function NobleTile({
   noble,
@@ -44,48 +50,43 @@ export function NobleTile({
       ref={anchorRef}
       onClick={selectable ? onSelect : undefined}
       title={`${noble.name} — ${noble.points} prestige`}
-      className={`relative flex shrink-0 flex-col items-center gap-1 overflow-hidden rounded-md border-2 text-center transition
-        ${compact ? "w-20 p-1" : "w-24 p-2"}
+      className={`noble-tile relative shrink-0 overflow-hidden rounded-md border-2 text-left transition
+        ${compact ? "" : "w-28"}
         ${selectable ? "cursor-pointer hover:brightness-110" : ""}
         ${qualified ? "ring-2 ring-emerald-400 shadow-md shadow-emerald-500/30" : ""}`}
       style={{ background: theme.nobleFrame.background, borderColor: theme.nobleFrame.border }}
     >
-      {/* object-top, because a portrait's subject is its face and this tile is far wider
-          than it is tall - a centred crop would show a chest. */}
+      {/* object-top: a portrait's subject is its face, and the painting is taller than the
+          tile even now that the tile is square. */}
       {hasArt && (
-        <>
-          <img src={artUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/45" />
-        </>
+        <img src={artUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
       )}
-      <span
-        className={`relative z-[1] font-bold ${hasArt ? "card-ink text-white" : "text-stone-800"} ${
-          compact ? "text-xs" : "text-sm"
-        }`}
-      >
-        {noble.points} pt
-      </span>
-      {!compact && (
-        <span
-          className={`relative z-[1] text-[11px] font-medium leading-tight ${
-            hasArt ? "card-ink text-white" : "text-stone-700"
-          }`}
-        >
-          {noble.name}
+
+      {/*
+        One gradient from the left rather than a band top and bottom. The stats all live on
+        the left edge, so that is the only part that needs darkening - and it leaves the face,
+        which is the whole reason these portraits exist, completely unobscured.
+      */}
+      {hasArt && (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/80 via-black/35 to-transparent" />
+      )}
+
+      <div className="relative z-[1] flex h-full flex-col items-start gap-[3cqh] p-[5cqh]">
+        <span className={`noble-points font-bold ${hasArt ? "card-ink text-white" : "text-stone-800"}`}>
+          {noble.points}
         </span>
-      )}
-      <div className="relative z-[1] flex flex-wrap justify-center gap-0.5">
-        {requirements.map((c) => (
-          <TokenPip
-            key={c}
-            theme={theme}
-            color={c}
-            count={noble.requires[c]}
-            size={compact ? 10 : 13}
-            className={compact ? "text-[10px]" : "text-xs"}
-            tone={hasArt ? "onArt" : "onPaper"}
-          />
-        ))}
+        {!compact && (
+          <span
+            className={`text-[11px] font-medium leading-tight ${hasArt ? "card-ink text-white" : "text-stone-700"}`}
+          >
+            {noble.name}
+          </span>
+        )}
+        <div className="noble-cost flex flex-col gap-[0.15em]">
+          {requirements.map((c) => (
+            <CostDisc key={c} theme={theme} color={c} count={noble.requires[c]} className="w-[1.5em] text-[1em]" />
+          ))}
+        </div>
       </div>
     </Wrapper>
   );

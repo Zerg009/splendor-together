@@ -3,7 +3,7 @@ import { GEM_COLORS, type GemColor, type TokenColor, type TokenCount } from "@sp
 import { AnimatePresence, motion } from "motion/react";
 import { useAnchor } from "../lib/anchors.js";
 import { anchors } from "../lib/flight.js";
-import { GemIcon } from "./GemIcon.js";
+import { GemImage } from "./GemIcon.js";
 
 /**
  * One pile. Its own component so it can claim a flight anchor - tokens taken and tokens
@@ -37,7 +37,7 @@ function TokenPile({
         ${clickable ? "hover:scale-105" : ""}
         disabled:opacity-35`}
     >
-      <GemIcon theme={theme} color={colour} size={20} />
+      <GemImage theme={theme} color={colour} size={26} />
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={count}
@@ -67,14 +67,15 @@ function GoldPile({ theme, count }: { readonly theme: ThemePack; readonly count:
       className="flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-transparent bg-white/50"
       title="Gold (joker) - taken only by reserving a card"
     >
-      <GemIcon theme={theme} color="gold" size={20} />
+      <GemImage theme={theme} color="gold" size={26} />
       <span className="text-[11px] font-bold text-stone-700">{count}</span>
     </div>
   );
 }
 
 /**
- * The gem supply. Piles you can't take from are dimmed, piles in your current selection are
+ * The gem supply, sitting in the top strip beside the nobles the way the pool sits at the head
+ * of a real table. Piles you can't take from are dimmed, piles in your current selection are
  * ringed - the selection itself is spelled out in the action bar rather than left implicit.
  */
 export function TokenBank({
@@ -91,7 +92,7 @@ export function TokenBank({
   readonly onClick: (colour: GemColor) => void;
 }) {
   return (
-    <div className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-black/20 p-2">
+    <div className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-black/25 px-3 py-2">
       {GEM_COLORS.map((c) => (
         <TokenPile
           key={c}

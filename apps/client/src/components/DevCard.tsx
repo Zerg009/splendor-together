@@ -2,9 +2,10 @@ import type { ThemePack } from "@splendor/art";
 import { GEM_COLORS, type Card as EngineCard, type Tier } from "@splendor/engine";
 import { motion } from "motion/react";
 import { useAnchor } from "../lib/anchors.js";
+import { backArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
 import type { CardAffordance, Shortfall } from "../lib/turnPrompt.js";
-import { GemIcon, TokenPip } from "./GemIcon.js";
+import { CostDisc, GemIcon, GemImage } from "./GemIcon.js";
 
 export type { CardAffordance };
 
@@ -42,6 +43,7 @@ export function DevCard({
   const dimmed = affordance === "unaffordable" && !selected;
   const anchorRef = useAnchor(anchors.card(card.id));
   const hasArt = artUrl !== undefined;
+  const costs = GEM_COLORS.filter((c) => card.cost[c] > 0);
 
   return (
     // No `layout` animation here on purpose: it fights the percentage-height + aspect-ratio
@@ -71,7 +73,7 @@ export function DevCard({
         style={{ background: theme.cardFace, borderColor: frame.border }}
       >
         {/* The illustration, full bleed behind everything. Dimming an illustrated card is a
-            desaturate rather than an overlay: a 25% scrim is invisible over a dark painting,
+            desaturate rather than an overlay: a scrim is invisible over a dark painting,
             whereas draining the colour out of it is unmistakable at any card size. */}
         {hasArt && (
           <img
@@ -82,63 +84,34 @@ export function DevCard({
           />
         )}
 
-        {/* Scrims, only over art: the stats need a dark ground to stay legible, and a gradient
-            keeps the painting visible rather than boxing it in the way a solid band would. */}
-        {hasArt && (
-          <>
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-[30cqh] bg-gradient-to-b from-black/70 via-black/25 to-transparent" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[42cqh] bg-gradient-to-t from-black/85 via-black/50 to-transparent" />
-          </>
-        )}
-
         {/* Shade rather than fade on a bare card: lowering the whole card's opacity would let
             the green felt show through and make it read as broken instead of out of reach. */}
         {dimmed && !hasArt && <div className="pointer-events-none absolute inset-0 z-10 bg-stone-800/25" />}
 
-        {/* header: the permanent bonus this card grants, and its prestige */}
-        <div
-          className={`card-points relative z-[1] flex items-start justify-between px-[5cqh] pt-[5cqh]
-            ${hasArt ? "card-ink" : ""}`}
-        >
-          {/* Over art the gem sits in a light chip - the same device the printed card uses,
-              and the only thing that keeps the near-black onyx silhouette visible on a dark
-              painting without abandoning the colourblind-safe shapes. */}
-          <span className={hasArt ? "rounded-md bg-white/85 p-[2cqh] leading-none" : "leading-none"}>
-            <GemIcon theme={theme} color={card.bonus} size="1.1em" />
-          </span>
-          {/* Over art the numeral gets its own dark pill, matching the cost pips below. It used
-              to float with only the scrim and a text-shadow behind it, which measured fine on
-              dark paintings and failed on a pale limestone one at 2.80:1. Backing it means no
-              future illustration can break it, and it costs nothing on the dark ones. */}
-          {card.points > 0 && (
-            <span
-              className={`font-bold leading-none ${
-                hasArt ? "rounded-md bg-black/60 px-[4cqh] py-[2cqh] text-white" : "text-stone-700"
-              }`}
-            >
-              {card.points}
-            </span>
-          )}
+        {/*
+          The printed card's light header band: prestige left, bonus gem right.
+          This replaced a white numeral floating on a dark scrim and is strictly better - dark
+          ink on an 85%-white band clears roughly 14:1 against *any* painting, bright or dark,
+          so legibility stops depending on what was generated. The old floating numeral had
+          measured 2.80:1 over a pale limestone scene.
+        */}
+        <div className="card-points relative z-[1] flex items-center justify-between gap-[2cqh] bg-white/85 px-[5cqh] py-[2cqh]">
+          <span className="font-bold text-stone-900">{card.points > 0 ? card.points : ""}</span>
+          <GemImage theme={theme} color={card.bonus} size="1.15em" />
         </div>
 
-        {/* spacer: the art is absolutely positioned, so this just pushes the cost strip down */}
+        {/* The art owns the middle; costs sit on top of it rather than in a band of their own. */}
         <div className="min-h-0 flex-1" />
 
-        {/* cost strip */}
-        <div
-          className={`card-pip relative z-[1] flex flex-wrap items-center gap-[2cqh] px-[4cqh] py-[3cqh]
-            ${hasArt ? "" : "bg-white/70"}`}
-        >
-          {GEM_COLORS.filter((c) => card.cost[c] > 0).map((c) => (
-            <TokenPip
-              key={c}
-              theme={theme}
-              color={c}
-              count={card.cost[c]}
-              size="1.1em"
-              className="text-[1em]"
-              tone={hasArt ? "onArt" : "onPaper"}
-            />
+        {/* A soft foot, so the discs sit on something and the card feels grounded. */}
+        {hasArt && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[38cqh] bg-gradient-to-t from-black/55 to-transparent" />
+        )}
+
+        {/* Costs run down the lower left, the way the printed card stacks them. */}
+        <div className="card-cost absolute bottom-[4cqh] left-[4cqh] z-[1] flex flex-col gap-[2cqh]">
+          {costs.map((c) => (
+            <CostDisc key={c} theme={theme} color={c} count={card.cost[c]} className="w-[1.55em] text-[1em]" />
           ))}
         </div>
       </button>
@@ -162,6 +135,7 @@ export function DevCard({
   );
 }
 
+/** A deck: its back, and the tier as one, two or three dots exactly like the printed deck. */
 export function CardBack({
   theme,
   tier,
@@ -179,6 +153,7 @@ export function CardBack({
 }) {
   const frame = theme.tiers[tier];
   const anchorRef = useAnchor(anchors.deck(tier));
+  const back = backArtUrl(tier);
   return (
     <div className="dev-card" ref={anchorRef}>
       <button
@@ -186,13 +161,21 @@ export function CardBack({
         disabled={!interactive}
         onClick={onSelect}
         aria-label={`Tier ${frame.label} deck, ${count} cards left`}
-        className={`flex h-full w-full flex-col items-center justify-center gap-[2cqh] rounded-lg border-2 font-serif text-white transition
+        className={`relative flex h-full w-full flex-col items-center justify-end overflow-hidden rounded-lg border-2 transition
           ${selected ? "ring-4 ring-amber-400" : ""}
           ${interactive ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
         style={{ background: frame.border, borderColor: frame.border }}
       >
-        <span className="card-deck-label font-bold">{frame.label}</span>
-        <span className="card-deck-count opacity-90">{count} left</span>
+        {back !== undefined && <img src={back} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+
+        {/* Tier as dots - one, two, three - which is how the physical deck marks itself. */}
+        <div className="card-deck-dots relative z-[1] mb-[6cqh] flex gap-[3cqh]">
+          {Array.from({ length: tier }, (_, i) => (
+            <span key={i} className="block aspect-square w-[1em] rounded-full bg-white shadow" />
+          ))}
+        </div>
+        <span className="card-deck-count relative z-[1] mb-[4cqh] text-white/85">{count} left</span>
       </button>
     </div>
   );
@@ -203,16 +186,18 @@ export function EmptySlot() {
   return <div className="dev-card rounded-lg border-2 border-dashed border-white/20" />;
 }
 
-/** A reserved card belonging to another seat: face down, tier visible, identity secret. */
+/** A reserved card belonging to another seat: face down, tier shown as dots, identity secret. */
 export function HiddenReservedCard({ theme, tier }: { readonly theme: ThemePack; readonly tier: Tier }) {
   const frame = theme.tiers[tier];
   return (
     <div
-      className="flex h-10 w-7 shrink-0 items-center justify-center rounded border font-serif text-[10px] font-bold text-white"
+      className="flex h-10 w-7 shrink-0 items-center justify-center gap-0.5 rounded border"
       style={{ background: frame.border, borderColor: frame.border }}
       title={`Tier ${frame.label} card, reserved`}
     >
-      {frame.label}
+      {Array.from({ length: tier }, (_, i) => (
+        <span key={i} className="block h-1 w-1 rounded-full bg-white/90" />
+      ))}
     </div>
   );
 }
