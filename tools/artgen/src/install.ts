@@ -29,7 +29,10 @@ const CARD_WIDTH = 480;
  * plenty and keeps these well under the size budget.
  */
 const NOBLE_WIDTH = 320;
+/** Starting WebP quality. Lowered per-image when needed - see `encodeWithinBudget`. */
 const QUALITY = 80;
+/** Matches the ceiling enforced by apps/client/test/artPack.test.ts. */
+const BUDGET_BYTES = 80 * 1024;
 
 const CLIENT_ART = resolve(import.meta.dirname, "..", "..", "..", "apps", "client", "src", "art");
 /** Where images are dropped when no folder is named. Gitignored; see inbox/README.md. */
@@ -84,15 +87,9 @@ async function main(): Promise<void> {
     }
 
     const out = join(CLIENT_ART, target.folder, `${key}.webp`);
-    await sharp(join(sourceDir, name))
-      // `cover` + `attention` keeps the interesting part of a painting when the source is not
-      // already 7:10, rather than lopping off whichever edge happens to come last.
-      .resize(target.width, target.height, { fit: "cover", position: sharp.strategy.attention })
-      .webp({ quality: QUALITY })
-      .toFile(out);
-
-    const { size } = await stat(out);
-    written.push(`${target.folder}/${key}.webp  ${Math.round(size / 1024)} KB`);
+    const { size, quality } = await encodeWithinBudget(join(sourceDir, name), out, target);
+    const note = quality === QUALITY ? "" : `  (q${quality})`;
+    written.push(`${target.folder}/${key}.webp  ${Math.round(size / 1024)} KB${note}`);
   }
 
   for (const line of written.sort()) console.log(line);
@@ -113,6 +110,34 @@ async function main(): Promise<void> {
  * only what a run happened to write made a one-image top-up report 44 cards still to draw,
  * which is both wrong and needlessly demoralising.
  */
+/**
+ * Encode at the best quality that still fits the size budget.
+ *
+ * A busy painting - a cathedral rose window, a forest canopy - carries far more detail than a
+ * calm one and can blow past the budget at the same quality setting that leaves a quiet scene
+ * at 20 KB. Stepping quality down for those few images is invisible at 480px wide and much
+ * better than either raising the ceiling for everything or hand-tuning files one at a time.
+ */
+async function encodeWithinBudget(
+  source: string,
+  out: string,
+  target: Target,
+): Promise<{ readonly size: number; readonly quality: number }> {
+  for (const quality of [QUALITY, 72, 64, 56, 48, 40]) {
+    await sharp(source)
+      // `cover` + `attention` keeps the interesting part of a painting when the source is not
+      // already 7:10, rather than lopping off whichever edge happens to come last.
+      .resize(target.width, target.height, { fit: "cover", position: sharp.strategy.attention })
+      .webp({ quality })
+      .toFile(out);
+    const { size } = await stat(out);
+    if (size <= BUDGET_BYTES) return { size, quality };
+  }
+  // Nothing in the ladder fit; leave the smallest attempt in place and let the test complain.
+  const { size } = await stat(out);
+  return { size, quality: 40 };
+}
+
 async function reportProgress(): Promise<void> {
   const installed = async (folder: string): Promise<Set<string>> => {
     try {
