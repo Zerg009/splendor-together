@@ -1,0 +1,6 @@
+# Raw generated images land here and are never committed - they are several MB each and
+# `install-art` turns them into the ~50 KB WebP files that actually ship. Keep the originals
+# wherever you like; this folder is a workbench, not an archive.
+*
+!.gitignore
+!README.md

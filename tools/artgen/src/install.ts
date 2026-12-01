@@ -12,7 +12,8 @@ import sharp from "sharp";
  * Whatever produced the source images - this project's generation run, a later redraw, a
  * replacement for one card that came out badly - is none of its business.
  *
- *   pnpm --filter @splendor/artgen install-art <source-dir>
+ *   pnpm --filter @splendor/artgen install-art            # reads tools/artgen/inbox
+ *   pnpm --filter @splendor/artgen install-art <dir>      # or anywhere else
  *
  * Source images are matched to destinations by filename alone, and anything whose name is not
  * a known art key is reported rather than silently dropped, because a typo in a filename would
@@ -31,6 +32,8 @@ const NOBLE_WIDTH = 320;
 const QUALITY = 80;
 
 const CLIENT_ART = resolve(import.meta.dirname, "..", "..", "..", "apps", "client", "src", "art");
+/** Where images are dropped when no folder is named. Gitignored; see inbox/README.md. */
+const DEFAULT_SOURCE = resolve(import.meta.dirname, "..", "inbox");
 const ACCEPTED = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 
 interface Target {
@@ -50,20 +53,18 @@ function targetFor(key: string): Target | null {
 }
 
 async function main(): Promise<void> {
-  const sourceDir = process.argv[2];
-  if (sourceDir === undefined) {
-    console.error("usage: install-art <source-dir>");
-    console.error("  source images must be named after their art key, e.g. t2-ruby-a.jpg");
-    process.exitCode = 1;
-    return;
-  }
+  const sourceDir = process.argv[2] ?? DEFAULT_SOURCE;
 
   const entries = (await readdir(sourceDir)).filter((name) => ACCEPTED.has(extname(name).toLowerCase()));
   if (entries.length === 0) {
     console.error(`no images in ${sourceDir}`);
+    console.error("  drop them there named after their art key, e.g. t2-ruby-a.jpg - see tools/artgen/QUEUE.md");
     process.exitCode = 1;
     return;
   }
+
+  console.log(`reading ${sourceDir}
+`);
 
   await mkdir(join(CLIENT_ART, "cards"), { recursive: true });
   await mkdir(join(CLIENT_ART, "nobles"), { recursive: true });
@@ -101,11 +102,38 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
 
-  const missingCards = CARD_ART_KEYS.filter((k) => !written.some((w) => w.includes(`cards/${k}.webp`)));
-  const missingNobles = NOBLE_ART_KEYS.filter((k) => !written.some((w) => w.includes(`nobles/${k}.webp`)));
-  if (missingCards.length > 0 || missingNobles.length > 0) {
-    console.log(`\nstill to draw: ${missingCards.length} card(s), ${missingNobles.length} noble(s)`);
+  await reportProgress();
+}
+
+/**
+ * What is still missing from the pack *on disk*, not merely absent from this batch. Counting
+ * only what a run happened to write made a one-image top-up report 44 cards still to draw,
+ * which is both wrong and needlessly demoralising.
+ */
+async function reportProgress(): Promise<void> {
+  const installed = async (folder: string): Promise<Set<string>> => {
+    try {
+      const names = await readdir(join(CLIENT_ART, folder));
+      return new Set(names.filter((n) => n.endsWith(".webp")).map((n) => basename(n, ".webp")));
+    } catch {
+      return new Set();
+    }
+  };
+
+  const cards = await installed("cards");
+  const nobles = await installed("nobles");
+  const missingCards = CARD_ART_KEYS.filter((k) => !cards.has(k));
+  const missingNobles = NOBLE_ART_KEYS.filter((k) => !nobles.has(k));
+
+  console.log(`
+pack: ${cards.size}/${CARD_ART_KEYS.length} cards, ${nobles.size}/${NOBLE_ART_KEYS.length} nobles`);
+  if (missingCards.length === 0 && missingNobles.length === 0) {
+    console.log("complete.");
+    return;
   }
+  console.log(`still to draw (${missingCards.length + missingNobles.length}):`);
+  if (missingCards.length > 0) console.log(`  ${missingCards.join(" ")}`);
+  if (missingNobles.length > 0) console.log(`  ${missingNobles.join(" ")}`);
 }
 
 await main();
