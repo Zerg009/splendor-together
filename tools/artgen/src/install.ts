@@ -57,6 +57,15 @@ interface Target {
    * Anchoring to the top makes the installer agree with the component.
    */
   readonly position: string | number;
+  /**
+   * `cover` fills the frame and crops the overflow - right for a painting. `contain` fits the
+   * whole subject inside it, which is what a cut-out gem needs: trimmed to its own silhouette
+   * and then letterboxed, every stone ends up the same visual size regardless of how much
+   * empty space it was drawn with.
+   */
+  readonly fit: "cover" | "contain";
+  /** Strip the transparent border before resizing. Gems only. */
+  readonly trim?: boolean;
 }
 
 function targetFor(key: string): Target | null {
@@ -66,6 +75,7 @@ function targetFor(key: string): Target | null {
       width: CARD_WIDTH,
       height: Math.round(CARD_WIDTH / CARD_RATIO),
       position: sharp.strategy.attention,
+      fit: "cover",
     };
   }
   if (NOBLE_ART_KEYS.includes(key)) {
@@ -74,15 +84,22 @@ function targetFor(key: string): Target | null {
       width: NOBLE_WIDTH,
       height: Math.round(NOBLE_WIDTH / CARD_RATIO),
       position: "top",
+      fit: "cover",
     };
   }
   if (GEM_ART_KEYS.includes(key)) {
     // Square and centred: the gem is generated alone on a white ground, so the middle is the
     // only part worth keeping and `attention` would only wander off it.
-    return { folder: "gems", width: GEM_WIDTH, height: GEM_WIDTH, position: "centre" };
+    return { folder: "gems", width: GEM_WIDTH, height: GEM_WIDTH, position: "centre", fit: "contain", trim: true };
   }
   if (BACK_ART_KEYS.includes(key)) {
-    return { folder: "backs", width: BACK_WIDTH, height: Math.round(BACK_WIDTH / CARD_RATIO), position: "centre" };
+    return {
+      folder: "backs",
+      width: BACK_WIDTH,
+      height: Math.round(BACK_WIDTH / CARD_RATIO),
+      position: "centre",
+      fit: "cover",
+    };
   }
   return null;
 }
@@ -156,9 +173,20 @@ async function encodeWithinBudget(
   out: string,
   target: Target,
 ): Promise<{ readonly size: number; readonly quality: number }> {
+  const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
+  // A hair of margin, so a trimmed gem does not touch the edges of its icon.
+  const inset = target.trim === true ? Math.round(target.width * 0.06) : 0;
+
   for (const quality of [QUALITY, 72, 64, 56, 48, 40]) {
-    await sharp(source)
-      .resize(target.width, target.height, { fit: "cover", position: target.position })
+    let pipeline = sharp(source);
+    if (target.trim === true) pipeline = pipeline.trim({ background: transparent, threshold: 0 });
+    await pipeline
+      .resize(target.width - inset * 2, target.height - inset * 2, {
+        fit: target.fit,
+        position: target.position,
+        background: transparent,
+      })
+      .extend({ top: inset, bottom: inset, left: inset, right: inset, background: transparent })
       .webp({ quality })
       .toFile(out);
     const { size } = await stat(out);
