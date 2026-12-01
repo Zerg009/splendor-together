@@ -55,7 +55,10 @@ function targetFor(key: string): Target | null {
 async function main(): Promise<void> {
   const sourceDir = process.argv[2] ?? DEFAULT_SOURCE;
 
-  const entries = (await readdir(sourceDir)).filter((name) => ACCEPTED.has(extname(name).toLowerCase()));
+  // `_`-prefixed files are workbench output - contact sheets and the like - not illustrations.
+  const entries = (await readdir(sourceDir)).filter(
+    (name) => ACCEPTED.has(extname(name).toLowerCase()) && !name.startsWith("_"),
+  );
   if (entries.length === 0) {
     console.error(`no images in ${sourceDir}`);
     console.error("  drop them there named after their art key, e.g. t2-ruby-a.jpg - see tools/artgen/QUEUE.md");

@@ -7,6 +7,7 @@
     "install-art": "tsx src/install.ts",
     "check-queue": "tsx src/check-queue.ts",
     "check-contrast": "tsx src/check-contrast.mts",
+    "sheet": "tsx src/sheet.mts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
