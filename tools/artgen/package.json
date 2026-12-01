@@ -8,6 +8,7 @@
     "check-queue": "tsx src/check-queue.ts",
     "check-contrast": "tsx src/check-contrast.mts",
     "sheet": "tsx src/sheet.mts",
+    "peek-nobles": "tsx src/peek-nobles.mts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

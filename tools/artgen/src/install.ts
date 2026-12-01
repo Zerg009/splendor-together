@@ -43,14 +43,34 @@ interface Target {
   readonly folder: "cards" | "nobles";
   readonly width: number;
   readonly height: number;
+  /**
+   * Where to crop from when the source is not already 7:10.
+   *
+   * Cards use `attention`, which keeps whatever sharp judges the interesting region. Nobles
+   * must not: the tile is far wider than it is tall and draws the portrait `object-top`, so
+   * only a band off the top ever reaches the screen. Letting `attention` re-centre on the face
+   * pushes it above that band - machiavelli arrived on the board as a black robe and a chin.
+   * Anchoring to the top makes the installer agree with the component.
+   */
+  readonly position: string | number;
 }
 
 function targetFor(key: string): Target | null {
   if (CARD_ART_KEYS.includes(key)) {
-    return { folder: "cards", width: CARD_WIDTH, height: Math.round(CARD_WIDTH / CARD_RATIO) };
+    return {
+      folder: "cards",
+      width: CARD_WIDTH,
+      height: Math.round(CARD_WIDTH / CARD_RATIO),
+      position: sharp.strategy.attention,
+    };
   }
   if (NOBLE_ART_KEYS.includes(key)) {
-    return { folder: "nobles", width: NOBLE_WIDTH, height: Math.round(NOBLE_WIDTH / CARD_RATIO) };
+    return {
+      folder: "nobles",
+      width: NOBLE_WIDTH,
+      height: Math.round(NOBLE_WIDTH / CARD_RATIO),
+      position: "top",
+    };
   }
   return null;
 }
@@ -125,9 +145,7 @@ async function encodeWithinBudget(
 ): Promise<{ readonly size: number; readonly quality: number }> {
   for (const quality of [QUALITY, 72, 64, 56, 48, 40]) {
     await sharp(source)
-      // `cover` + `attention` keeps the interesting part of a painting when the source is not
-      // already 7:10, rather than lopping off whichever edge happens to come last.
-      .resize(target.width, target.height, { fit: "cover", position: sharp.strategy.attention })
+      .resize(target.width, target.height, { fit: "cover", position: target.position })
       .webp({ quality })
       .toFile(out);
     const { size } = await stat(out);

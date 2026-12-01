@@ -18,7 +18,7 @@ An online multiplayer implementation of Splendor, for playing with friends in ot
 | M4 — UI polish, animations, phone layout | **done** |
 | M5 — lobby, chat, emotes | done early (see below) |
 | M6 — deploy (Pages + Cloudflare Tunnel) | **done** |
-| M7 — illustrated art pack | **all 45 card illustrations in**; 10 noble portraits pending |
+| M7 — illustrated art pack | **done** — 45 card illustrations + 10 noble portraits |
 
 What's queued but not built — the art pack, the animation pass, and a 2-player **Duel** mode —
 is written up in [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -80,7 +80,7 @@ a card you could afford gets a faint ring so you can plan ahead, and everything 
 drawn. Verified live: waiting on an opponent, 0 of 12 cards shaded and 5 faintly ringed; on your
 own turn with two affordable cards, exactly 2 glowing and 10 shaded.
 
-**The cards are illustrated.** All 45 card paintings are in - 15 (tier x gem colour) buckets of
+**The board is illustrated.** All 45 card paintings and 10 noble portraits are in - 15 (tier x gem colour) buckets of
 three variants, so a few cards share a picture exactly as the printed deck does. They are ours,
 generated against the brief in [tools/artgen/PROMPTS.md](tools/artgen/PROMPTS.md), which is why
 they can ship publicly at all. The one rule that governs the whole pack: **a card's colour comes

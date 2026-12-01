@@ -3,10 +3,9 @@
 Live state of what's done is in the README's milestone table. This file is the queue of
 things decided but not yet built, with enough notes that each one can be started cold.
 
-## M7 — illustrated card art
+## M7 — illustrated card art — **done**
 
-**All 45 card illustrations are in.** Ten noble portraits remain (prompts 46-55 in
-[../tools/artgen/QUEUE.md](../tools/artgen/QUEUE.md)).
+All 45 card illustrations and 10 noble portraits are in, 2.2 MB in total.
 
 The pipeline is `tools/artgen`: drop images named after their art key into `inbox/`, run
 `install-art`, and it crops to 7:10, resizes, encodes WebP stepping quality down until each file
@@ -25,6 +24,12 @@ Worth knowing if the pack is ever redrawn:
   Watch any prompt whose colour word doubles as a landscape.
 - **Partial packs are fine.** A card with no art renders on the plain face, so the pack installs
   in stages and the completeness test reports rather than fails.
+- **Crop where the component crops.** Cards use sharp's `attention` strategy, but noble tiles
+  are wide, short and drawn `object-top`, so only a band off the top of the portrait is ever
+  seen. Letting `attention` re-centre on the face pushed it clear of that band and put
+  machiavelli on the board as a black robe and a chin. Nobles crop from the top; `peek-nobles`
+  renders the band exactly as the tile does, which is the only way to catch this - neither the
+  contrast check nor the size budget would ever notice.
 
 ## Animation pass — **done**
 
