@@ -223,6 +223,7 @@ export function Board({
         theme={theme}
         compact
         qualified={qualified}
+        {...(me !== undefined ? { bonuses: me.bonuses } : {})}
         anchor={anchors.noble(id)}
         {...artProp(nobleArtUrl(noble))}
       />

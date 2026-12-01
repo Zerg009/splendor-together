@@ -5,9 +5,24 @@ import { useAnchor } from "../lib/anchors.js";
 import { anchors } from "../lib/flight.js";
 import { GemImage } from "./GemIcon.js";
 
+/** How many shadow chips a pile shows, and how far each sits from the one above it. */
+const STACK_STEP = 3;
+
+function stackDepth(count: number): number {
+  if (count <= 0) return 0;
+  if (count <= 2) return 1;
+  if (count <= 4) return 2;
+  return 3;
+}
+
 /**
  * One pile. Its own component so it can claim a flight anchor - tokens taken and tokens
  * returned animate between this pile and a player panel, and a hook cannot live in a `map`.
+ *
+ * "Poker-chip tokens. Stack depth shows how many are left; the count badge gives the exact
+ * number." A single flat circle told you the count only by reading it; a pile of 7 and a pile
+ * of 1 looked identical until you did. A few offset edges behind the top chip make "there's a
+ * lot left" or "this is nearly gone" a glance rather than a read.
  */
 function TokenPile({
   theme,
@@ -25,50 +40,74 @@ function TokenPile({
   readonly onClick: () => void;
 }) {
   const anchorRef = useAnchor(anchors.bank(colour));
+  const depth = stackDepth(count);
+
   return (
-    <button
-      ref={anchorRef}
-      type="button"
-      onClick={onClick}
-      disabled={!clickable && picked === 0}
-      aria-label={`${colour}: ${count} available`}
-      className={`relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-full border-2 bg-white/90 transition
-        ${picked > 0 ? "border-amber-400 ring-2 ring-amber-300" : "border-transparent"}
-        ${clickable ? "hover:scale-105" : ""}
-        disabled:opacity-35`}
-    >
-      <GemImage theme={theme} color={colour} size={38} />
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={count}
-          initial={{ scale: 1.4, opacity: 0.4 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 0.2 }}
-          className="text-xs font-bold text-stone-700"
-        >
-          {count}
-        </motion.span>
-      </AnimatePresence>
-      {picked > 0 && (
-        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">
-          {picked}
-        </span>
-      )}
-    </button>
+    <div className="relative" style={{ paddingBottom: depth * STACK_STEP }}>
+      {Array.from({ length: depth }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-16 rounded-full border-2 border-[var(--cream-2)]/60 bg-[var(--parchment)]/70"
+          style={{ transform: `translateY(${(i + 1) * STACK_STEP}px)`, zIndex: -i - 1 }}
+        />
+      ))}
+      <button
+        ref={anchorRef}
+        type="button"
+        onClick={onClick}
+        disabled={!clickable && picked === 0}
+        aria-label={`${colour}: ${count} available`}
+        className={`relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-full border-2 bg-[var(--parchment)] transition
+          ${picked > 0 ? "border-[var(--gilt)] ring-2 ring-[var(--gilt)]/70" : "border-[var(--cream-2)]"}
+          ${clickable ? "hover:scale-105" : ""}
+          disabled:opacity-35`}
+      >
+        <GemImage theme={theme} color={colour} size={38} />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={count}
+            initial={{ scale: 1.4, opacity: 0.4 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.2 }}
+            className="ch-numeral text-xs text-[var(--ink)]"
+          >
+            {count}
+          </motion.span>
+        </AnimatePresence>
+        {picked > 0 && (
+          <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--gilt)] text-[10px] font-bold text-[var(--ink)]">
+            {picked}
+          </span>
+        )}
+      </button>
+    </div>
   );
 }
 
 /** Gold is never taken directly - it only arrives with a reserve - so this pile is inert. */
 function GoldPile({ theme, count }: { readonly theme: ThemePack; readonly count: number }) {
   const anchorRef = useAnchor(anchors.bank("gold" satisfies TokenColor));
+  const depth = stackDepth(count);
+
   return (
-    <div
-      ref={anchorRef}
-      className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-transparent bg-white/50"
-      title="Gold (joker) - taken only by reserving a card"
-    >
-      <GemImage theme={theme} color="gold" size={38} />
-      <span className="text-xs font-bold text-stone-700">{count}</span>
+    <div className="relative" style={{ paddingBottom: depth * STACK_STEP }}>
+      {Array.from({ length: depth }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-16 rounded-full border-2 border-[var(--cream-2)]/50 bg-[var(--parchment)]/60"
+          style={{ transform: `translateY(${(i + 1) * STACK_STEP}px)`, zIndex: -i - 1 }}
+        />
+      ))}
+      <div
+        ref={anchorRef}
+        className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-[var(--cream-2)]/60 bg-[var(--parchment)]/60"
+        title="Gold (joker) - taken only by reserving a card"
+      >
+        <GemImage theme={theme} color="gold" size={38} />
+        <span className="ch-numeral text-xs text-[var(--ink)]">{count}</span>
+      </div>
     </div>
   );
 }
@@ -92,7 +131,7 @@ export function TokenBank({
   readonly onClick: (colour: GemColor) => void;
 }) {
   return (
-    <div className="flex shrink-0 items-center justify-center gap-2 rounded-lg bg-black/25 px-3 py-2">
+    <div className="flex shrink-0 items-start gap-2 rounded-lg bg-[var(--ink)]/70 px-3 py-2">
       {GEM_COLORS.map((c) => (
         <TokenPile
           key={c}

@@ -128,9 +128,9 @@ export function DevCard({
         )}
 
         {/* Costs run down the lower left, the way the printed card stacks them. */}
-        <div className="card-cost absolute bottom-[4cqh] left-[4cqh] z-[1] flex flex-col gap-[2cqh]">
+        <div className="card-cost absolute bottom-[4cqh] left-[4cqh] z-[1] flex flex-col items-start gap-[2cqh]">
           {costs.map((c) => (
-            <CostDisc key={c} theme={theme} color={c} count={card.cost[c]} className="w-[1.55em] text-[1em]" />
+            <CostDisc key={c} theme={theme} color={c} count={card.cost[c]} className="text-[1em]" />
           ))}
         </div>
       </button>

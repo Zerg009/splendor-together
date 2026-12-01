@@ -16,15 +16,27 @@ export function GemIcon({
   theme,
   color,
   size = 20,
+  mono = false,
 }: {
   readonly theme: ThemePack;
   readonly color: TokenColor;
   readonly size?: number | string;
+  /**
+   * A flat silhouette in whatever colour the CSS context already set (`currentColor`), no
+   * fill or stroke of its own. For the one place a gem has to sit *on* its own colour - the
+   * cost pill, whose background already is `visual.fill` - a same-colour icon would vanish;
+   * this is what the pill asks for instead.
+   */
+  readonly mono?: boolean;
 }) {
   const visual = theme.gems[color];
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-label={color} role="img" className="shrink-0">
-      <path d={visual.path} fill={visual.fill} stroke={visual.accent} strokeWidth={1.5} />
+      {mono ? (
+        <path d={visual.path} fill="currentColor" />
+      ) : (
+        <path d={visual.path} fill={visual.fill} stroke={visual.accent} strokeWidth={1.5} />
+      )}
     </svg>
   );
 }
@@ -110,7 +122,7 @@ export function CostDisc({
   readonly count: number;
   readonly className?: string;
   /**
-   * Cards use discs and noble tiles use rectangles, which is how the printed components do
+   * Cards use pills and noble tiles use rectangles, which is how the printed components do
    * it - and it is a useful second signal, telling you at a glance whether you are reading a
    * card's price or a noble's requirement.
    */
@@ -118,22 +130,45 @@ export function CostDisc({
 }) {
   if (count <= 0) return null;
   const visual = theme.gems[color];
-  const gem = gemArtUrl(color);
-  // Diamond and gold are pale enough that a white numeral vanishes on them.
+  // Diamond and gold are pale enough that white ink vanishes on them.
   const ink = color === "diamond" || color === "gold" ? "#1c1917" : "#ffffff";
-  const rect = shape === "rect";
+
+  if (shape === "disc") {
+    /*
+     * A round-ended pill, not a disc: solid gem fill, a white silhouette beside the number -
+     * never the photographed stone, which would fight the pill's own colour for attention and
+     * stop being legible once shrunk. The border is parchment, not pure white, so the pill
+     * reads as part of this palette rather than a generic UI chip.
+     */
+    return (
+      <span
+        className={`inline-flex items-center gap-[0.16em] rounded-full px-[0.4em] font-bold leading-none ${className}`}
+        style={{
+          height: "1em",
+          background: visual.fill,
+          border: "0.07em solid var(--parchment, #f3e7c9)",
+          boxShadow: "0 0 0 0.035em rgb(0 0 0 / 0.4)",
+          color: ink,
+        }}
+        title={`${count} ${color}`}
+      >
+        <GemIcon theme={theme} color={color} size="0.6em" mono />
+        <span>{count}</span>
+      </span>
+    );
+  }
+
   return (
     <span
-      className={`relative inline-flex items-center justify-center font-bold leading-none ${
-        rect ? "rounded-[0.22em]" : "aspect-square rounded-full"
-      } ${className}`}
+      className={`relative inline-flex items-center justify-center rounded-[0.22em] font-bold leading-none ${className}`}
       style={{
         background: visual.fill,
         border: "0.13em solid #ffffff",
         // A hairline outside the white border, so the chip still has an edge on a pale ground.
         boxShadow: "0 0 0 0.05em rgb(0 0 0 / 0.45)",
         color: ink,
-        ...(rect ? { aspectRatio: "1.35", paddingRight: "0.42em" } : {}),
+        aspectRatio: "1.35",
+        paddingRight: "0.42em",
       }}
       title={`${count} ${color}`}
     >
@@ -160,11 +195,14 @@ export function CostDisc({
         }}
         aria-hidden="true"
       >
-        {gem === undefined ? (
-          <GemIcon theme={theme} color={color} size="100%" />
-        ) : (
-          <img src={gem} alt="" className="w-full object-contain" />
-        )}
+        {(() => {
+          const gem = gemArtUrl(color);
+          return gem === undefined ? (
+            <GemIcon theme={theme} color={color} size="100%" />
+          ) : (
+            <img src={gem} alt="" className="w-full object-contain" />
+          );
+        })()}
       </span>
     </span>
   );

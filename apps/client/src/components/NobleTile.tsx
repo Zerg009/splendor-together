@@ -1,7 +1,31 @@
 import type { ThemePack } from "@splendor/art";
-import { GEM_COLORS, type Noble } from "@splendor/engine";
+import { GEM_COLORS, type GemCount, type Noble } from "@splendor/engine";
 import { useAnchor } from "../lib/anchors.js";
 import { CostDisc } from "./GemIcon.js";
+
+/**
+ * Filled-vs-hollow pips under a requirement chip, standing in for the arithmetic of "I have 2
+ * ruby bonuses, this noble wants 4." One pip per gem the noble asks for; gilt means you
+ * already have that one, a hollow parchment outline means you don't yet.
+ */
+function ProgressPips({ total, filled }: { readonly total: number; readonly filled: number }) {
+  return (
+    <span className="inline-flex gap-[0.06em]" aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <span
+          key={i}
+          className="block shrink-0 rounded-[0.03em]"
+          style={{
+            width: "0.16em",
+            height: "0.16em",
+            background: i < filled ? "var(--gilt)" : "transparent",
+            border: "0.025em solid var(--cream-2)",
+          }}
+        />
+      ))}
+    </span>
+  );
+}
 
 /**
  * A noble tile, laid out like the printed one: prestige top left, requirements stacked down
@@ -19,6 +43,7 @@ export function NobleTile({
   selectable = false,
   compact = false,
   qualified = false,
+  bonuses,
   anchor,
   artUrl,
   onSelect,
@@ -29,6 +54,12 @@ export function NobleTile({
   readonly compact?: boolean;
   /** The viewing player already meets this noble's requirement. */
   readonly qualified?: boolean;
+  /**
+   * The viewing player's own permanent bonuses, for the progress pips under each requirement.
+   * Optional: the noble-choice modal omits it, since a noble offered there is one you already
+   * qualify for and every pip would just be full.
+   */
+  readonly bonuses?: GemCount;
   /**
    * Flight anchor name, when this tile is the one on the board. Opt-in rather than derived
    * from the noble id, because the same tile also appears in the noble-choice modal - two
@@ -84,14 +115,12 @@ export function NobleTile({
         )}
         <div className="noble-cost flex flex-col gap-[0.15em]">
           {requirements.map((c) => (
-            <CostDisc
-              key={c}
-              theme={theme}
-              color={c}
-              count={noble.requires[c]}
-              shape="rect"
-              className="w-[1.9em] text-[1em]"
-            />
+            <div key={c} className="flex items-center gap-[0.12em]">
+              <CostDisc theme={theme} color={c} count={noble.requires[c]} shape="rect" className="w-[1.9em] text-[1em]" />
+              {bonuses !== undefined && (
+                <ProgressPips total={noble.requires[c]} filled={Math.min(bonuses[c], noble.requires[c])} />
+              )}
+            </div>
           ))}
         </div>
       </div>
