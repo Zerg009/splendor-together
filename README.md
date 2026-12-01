@@ -258,6 +258,10 @@ onyx = hexagon, gold = star) generated from a regular-polygon formula, so colour
 only signal for what a token or a card's cost actually is — a convention several other digital
 Splendor implementations already use for the same reason.
 
+[docs/DESIGN-BRIEF.md](docs/DESIGN-BRIEF.md) is a self-contained description of the rules, every
+component and every state it can be in - written to hand to a designer, and useful as a map of
+the UI for anyone new to the code.
+
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for how to actually get this in front of your
 friends, and [docs/DATA-PROVENANCE.md](docs/DATA-PROVENANCE.md) for how the card data was
 verified — two of the five public datasets compared turned out to be corrupted, so this is worth
