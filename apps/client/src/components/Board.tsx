@@ -31,10 +31,9 @@ import { DiscardPanel } from "./DiscardPanel.js";
 import { GameOverScreen } from "./GameOverScreen.js";
 import { NobleChoiceModal } from "./NobleChoiceModal.js";
 import { NobleTile } from "./NobleTile.js";
-import { PlayerPanel } from "./PlayerPanel.js";
+import { PlayerSeat } from "./PlayerSeat.js";
 import { SidePanel } from "./SidePanel.js";
 import { TokenBank } from "./TokenBank.js";
-import { OwnedStacks, ReservedCorner, YourStrip } from "./YourArea.js";
 
 /** What the player currently has picked out, driving the action bar. */
 type Selection =
@@ -313,22 +312,15 @@ export function Board({
           </button>
         </header>
 
-        {/* --------------------------------------------- nobles + pool, up top */}
-        <div className="board-top">
-          <div className="noble-row">{nobleTiles}</div>
-          <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
-        </div>
-
         {/* -------------------------------------------------------------- board */}
         <div className="board-grid">
-          {/* Your turn, then your engine. The column stays 13rem and symmetric with the
-              right one, which is what holds the card rows centred to the pixel. */}
-          <aside className="board-left flex min-h-0 flex-col gap-2 overflow-y-auto">
-            <ActionCard prompt={prompt} />
-            {me !== undefined && <OwnedStacks player={me} theme={theme} />}
+          {/* The bank: a vertical pile of tokens, on its own now that nobles have their own
+              column rather than sharing a top strip with it. */}
+          <aside className="board-bank flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
+            <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
           </aside>
 
-          {/* tiers + bank */}
+          {/* tiers - the market, on baize */}
           <main className="board-center">
             <div className="tier-stack">
               {([3, 2, 1] as const).map((tier) => (
@@ -367,9 +359,22 @@ export function Board({
             </div>
           </main>
 
-          {/* Opponents only - you are in the bottom band. Rendering the local seat in both
-              would put two elements under one flight anchor name. */}
-          <aside className="board-right flex min-h-0 flex-col gap-2">
+          {/* Nobles: their own column between the market and the player rail, not a top
+              strip - matching the design, and leaving the market's own row heights alone. */}
+          <aside className="board-nobles flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
+            {nobleTiles}
+          </aside>
+
+          {/* The player rail: every seat, you included, each the same component at a
+              different density. Rendering your own seat here - and nowhere else - is what
+              keeps every flight anchor claimed exactly once. */}
+          <aside className="board-rail flex min-h-0 flex-col gap-2">
+            {/* Opponents only, and only this part scrolls. Your own seat sits outside this
+                scrolling ancestor on purpose: its reserved-card preview pops out to the left
+                via `position: absolute`, and a scrolling ancestor forces that overflow to clip
+                even on the axis that was never set to scroll - the exact bug a comment in the
+                previous layout already names once. There is also always exactly one of you, so
+                nothing about "you" ever needed to be part of a scrollable list. */}
             <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
               {view.players
                 .filter((p) => p.seat !== view.seat)
@@ -380,44 +385,32 @@ export function Board({
                     key={`${p.seat}:${p.seat === view.active}`}
                     className={p.seat === view.active ? "turn-pop" : undefined}
                   >
-                    <PlayerPanel
-                      player={p}
-                      name={names[p.seat] ?? `Seat ${p.seat}`}
-                      theme={theme}
-                      isActive={p.seat === view.active}
-                    />
+                    <PlayerSeat player={p} name={names[p.seat] ?? `Seat ${p.seat}`} theme={theme} isActive={p.seat === view.active} isMe={false} />
                   </div>
                 ))}
             </div>
 
-            {/* Deliberately outside the scrolling list: the hover preview reaches out to the
-                left of the stack, and an `overflow` ancestor would clip it. */}
             {me !== undefined && (
-              <ReservedCorner
-                player={me}
-                theme={theme}
-                maxReserved={view.config.maxReserved}
-                buyableReservedIds={buyableReservedIds}
-                selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
-                onSelectReserved={(cardId: string) => {
-                  if (canAct) setSelection({ kind: "reserved", cardId });
-                }}
-              />
+              <div key={`you:${view.active === view.seat}`} className={view.active === view.seat ? "turn-pop" : undefined}>
+                <PlayerSeat
+                  player={me}
+                  name={names[view.seat] ?? `Seat ${view.seat}`}
+                  theme={theme}
+                  isActive={view.active === view.seat}
+                  isMe
+                  maxReserved={view.config.maxReserved}
+                  buyableReservedIds={buyableReservedIds}
+                  selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
+                  onSelectReserved={(cardId: string) => {
+                    if (canAct) setSelection({ kind: "reserved", cardId });
+                  }}
+                />
+              </div>
             )}
+
+            <ActionCard prompt={prompt} />
           </aside>
         </div>
-
-        {/* ------------------------------------------------- prestige and tokens */}
-        {me !== undefined && (
-          <div key={`you:${view.active === view.seat}`} className={view.active === view.seat ? "turn-pop" : undefined}>
-            <YourStrip
-              player={me}
-              name={names[view.seat] ?? `Seat ${view.seat}`}
-              theme={theme}
-              isActive={view.active === view.seat}
-            />
-          </div>
-        )}
 
         {/* ---------------------------------------------------------- action bar */}
         <div className="mt-2 shrink-0">

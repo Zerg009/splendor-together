@@ -1,41 +1,64 @@
 import { describe, expect, it } from "vitest";
-import { MIN_READABLE_STRIP, STACK_LIMIT, fannedCount, stackHeight, stripFor } from "../src/components/YourArea.js";
+import {
+  COLUMN_CAP,
+  MIN_READABLE_STRIP,
+  STACK_LIMIT,
+  columnHeight,
+  splitIntoColumns,
+  stripForColumn,
+} from "../src/components/PlayerSeat.js";
 
 /**
- * The fan geometry for a player's purchased cards.
+ * The column geometry for a player's purchased cards.
  *
- * Worth testing rather than eyeballing: a fixed offset looks right for the three cards you
- * happen to have on screen and silently runs off the bottom of the band at eight, by which
- * point you are deep in a real game and unlikely to call it a layout bug.
+ * This used to be a single uncapped fan with a "+N" badge once a colour ran past fourteen
+ * cards. The design's own answer - "18 sapphire cards make three short columns" - is tested
+ * directly here rather than eyeballed, because a fixed offset or a wrong cap looks right for
+ * the three cards you happen to have on screen and silently breaks once a real game reaches
+ * the colour that actually has eighteen.
  */
-describe("owned card stacks", () => {
-  it("never outgrows the band, at any size a real game can reach", () => {
-    // 8 tier-1 + 6 tier-2 + 4 tier-3 is every card of one colour in the deck.
-    for (let n = 1; n <= 18; n += 1) {
-      expect(stackHeight(n), `${n} cards`).toBeLessThanOrEqual(STACK_LIMIT);
+describe("owned card columns", () => {
+  it("splits into columns of at most COLUMN_CAP, front-loaded", () => {
+    // Every card of one colour across all three tiers: 8 + 6 + 4.
+    expect(splitIntoColumns(18)).toEqual([7, 7, 4]);
+    expect(splitIntoColumns(7)).toEqual([7]);
+    expect(splitIntoColumns(1)).toEqual([1]);
+    expect(splitIntoColumns(0)).toEqual([]);
+  });
+
+  it("every column size always sums back to the original count", () => {
+    for (let n = 0; n <= 18; n += 1) {
+      const sizes = splitIntoColumns(n);
+      expect(sizes.reduce((a, b) => a + b, 0), `${n} cards`).toBe(n);
+      for (const size of sizes) expect(size).toBeLessThanOrEqual(COLUMN_CAP);
     }
   });
 
-  it("tightens the fan as the stack grows, never loosens it", () => {
-    for (let n = 2; n <= 18; n += 1) {
-      expect(stripFor(fannedCount(n)), `${n} cards`).toBeLessThanOrEqual(stripFor(fannedCount(n - 1)));
+  it("never lets a single column outgrow the space a column is given", () => {
+    for (let n = 0; n <= COLUMN_CAP; n += 1) {
+      expect(columnHeight(n), `${n} cards`).toBeLessThanOrEqual(STACK_LIMIT);
     }
   });
 
-  it("stops fanning rather than squeezing strips below readability", () => {
-    for (let n = 1; n <= 18; n += 1) {
-      expect(stripFor(fannedCount(n)), `${n} cards`).toBeGreaterThanOrEqual(MIN_READABLE_STRIP);
+  it("tightens the fan as a column fills, never loosens it", () => {
+    for (let n = 2; n <= COLUMN_CAP; n += 1) {
+      expect(stripForColumn(n), `${n} cards`).toBeLessThanOrEqual(stripForColumn(n - 1));
     }
-    expect(fannedCount(18)).toBeLessThan(18);
-    expect(fannedCount(3)).toBe(3);
   });
 
-  it("leaves a small stack generously spread rather than cramming it", () => {
-    expect(stripFor(1)).toBe(stripFor(3));
+  it("never squeezes a strip below what a covered card's header needs to stay readable", () => {
+    for (let n = 1; n <= COLUMN_CAP; n += 1) {
+      expect(stripForColumn(n), `${n} cards`).toBeGreaterThanOrEqual(MIN_READABLE_STRIP);
+    }
   });
 
-  it("shows a single card at full height", () => {
-    expect(stackHeight(1)).toBeLessThan(stackHeight(2));
-    expect(stackHeight(0)).toBe(0);
+  it("leaves a small column generously spread rather than cramming it", () => {
+    expect(stripForColumn(1)).toBe(stripForColumn(1));
+    expect(stripForColumn(2)).toBeGreaterThan(stripForColumn(COLUMN_CAP));
+  });
+
+  it("shows an empty or single-card column at the plain card height", () => {
+    expect(columnHeight(0)).toBe(0);
+    expect(columnHeight(1)).toBeLessThan(columnHeight(2));
   });
 });

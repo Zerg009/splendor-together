@@ -113,9 +113,10 @@ function GoldPile({ theme, count }: { readonly theme: ThemePack; readonly count:
 }
 
 /**
- * The gem supply, sitting in the top strip beside the nobles the way the pool sits at the head
- * of a real table. Piles you can't take from are dimmed, piles in your current selection are
- * ringed - the selection itself is spelled out in the action bar rather than left implicit.
+ * The gem supply, now its own narrow column to the left of the market rather than a strip
+ * across the top - closer to where the bank actually sits on a real table, off to one side.
+ * Piles you can't take from are dimmed, piles in your current selection are ringed - the
+ * selection itself is spelled out in the action bar rather than left implicit.
  */
 export function TokenBank({
   theme,
@@ -131,7 +132,7 @@ export function TokenBank({
   readonly onClick: (colour: GemColor) => void;
 }) {
   return (
-    <div className="flex shrink-0 items-start gap-2 rounded-lg bg-[var(--ink)]/70 px-3 py-2">
+    <div className="flex shrink-0 flex-col items-center gap-2 rounded-lg bg-[var(--ink)]/70 px-2 py-3">
       {GEM_COLORS.map((c) => (
         <TokenPile
           key={c}

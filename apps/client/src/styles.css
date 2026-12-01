@@ -137,14 +137,24 @@ button {
   min-height: 0;
   display: grid;
   /*
-   * Equal-width side columns, so the centre column is symmetric and the cards inside it end up
-   * centred in the viewport. Deliberately NOT `auto` for the centre: cards take their width from
-   * `aspect-ratio` x a percentage height, which an auto-sized column cannot resolve (it would
-   * have to know the row height first) - that cycle makes the columns overlap.
+   * Four regions: the bank, the market, the nobles, the player rail. The constraint that
+   * matters is unchanged from the three-column version, just relocated - the two columns
+   * flanking the market (bank, nobles) have to be a *fixed* width, not `auto` or `fr`, because
+   * cards in the centre take their width from `aspect-ratio` x a percentage height, which an
+   * auto-sized neighbour cannot resolve (it would have to know the row height first) before
+   * the centre itself can be measured. The rail sits past that boundary - nothing in the
+   * centre depends on its width - so it can be fixed for its own reasons (a stable budget for
+   * owned-card columns) without reopening that dependency.
    */
-  grid-template-columns: 13rem minmax(0, 1fr) 13rem;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 6.5rem 16rem;
   align-items: stretch;
   gap: 0.5rem;
+}
+
+.board-bank,
+.board-nobles,
+.board-rail {
+  min-height: 0;
 }
 
 .board-center {
@@ -206,51 +216,23 @@ button {
 }
 
 /* ---------------------------------------------------------------------------
-   Top strip: nobles and the gem pool, where they sit at a real table.
+   The nobles column, between the market and the player rail.
    --------------------------------------------------------------------------- */
-
-.board-top {
-  display: flex;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-bottom: 0.5rem;
-}
-
-.noble-row {
-  display: flex;
-  gap: 0.5rem;
-}
 
 /*
  * A noble is square. The previous tile was 80x50, which showed a letterbox sliver of a
  * 320x457 portrait - a face needs roughly as much height as width to survive.
+ *
+ * Sized from the column's own width now, not viewport height. The column used to be a
+ * horizontal strip sharing height with the card rows below it, which was the one thing that
+ * made a fixed height wrong - at 700px it grew *taller* than the cards it was meant to be two
+ * thirds of. A vertical column has no such neighbour to fight over height with; it scrolls on
+ * its own if enough nobles stack up, so `width: 100%` plus the aspect ratio is simply correct.
  */
 .noble-tile {
   container-type: size;
   aspect-ratio: 1;
-}
-
-/*
- * Roughly two thirds of a card's height, which is the proportion the printed tiles have
- * against the printed cards. Worth the space: these are the only portraits on the board, and
- * at 6rem they read as decoration rather than as something to play toward.
- *
- * Scaled rather than fixed, and that is the whole point. A fixed 8.25rem gave the right
- * proportion at 936px and fell apart everywhere else - 0.88 of a card at 768px and 1.04 at
- * 700px, where the nobles ended up *taller* than the cards they are meant to be two thirds
- * of. Tying it to viewport height holds the ratio between roughly 0.64 and 0.71 across the
- * whole range. It cannot be tied to the card height directly: cards are sized from the
- * height this strip leaves over, so that would be circular.
- */
-.noble-row .noble-tile {
-  height: clamp(4.5rem, 14dvh, 9rem);
-}
-
-.board-left .noble-tile {
-  width: 7rem;
+  width: 100%;
 }
 
 /*
@@ -270,29 +252,22 @@ button {
 }
 
 /* ---------------------------------------------------------------------------
-   Bottom band: your own tokens, your stacks and your reserves.
+   The player rail and the seats in it.
    --------------------------------------------------------------------------- */
 
-/*
- * The bottom is a slim strip now: prestige and loose tokens only. Owned cards moved to the
- * left column and reserved cards to the right, which handed roughly 66px back to the card
- * rows - about 15px of card width at 1366x768.
- */
-.board-you {
-  margin-top: 0.5rem;
+.player-seat {
+  container-type: inline-size;
 }
 
 /*
- * Colour fans, three to a row. Five across a 13rem column squeezed each card to 36px; the
- * column has height going spare and width it does not, so trading one row of height for
- * nearly double the card width is the better bargain.
+ * One flex row of owned-card columns. Each column is already capped at seven cards and
+ * fans internally (`PlayerSeat.tsx`'s own maths); this just lays the columns themselves out
+ * side by side, wrapping when the rail is too narrow for all of them in one line.
  */
-.owned-stacks {
-  display: grid;
-  grid-template-columns: repeat(3, auto);
-  justify-content: center;
-  align-items: start;
-  gap: 0.25rem 0.375rem;
+.owned-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
 }
 
 /*
@@ -304,11 +279,15 @@ button {
   height: 13.57rem;
 }
 
-/* Tablet: nobles and players become horizontal strips above/below the board. */
+/*
+ * Tablet and phone get their own worked layouts in a later pass; this is a holding line so
+ * four stacked regions do not silently lose the fourth to an `auto minmax(0,1fr) auto`
+ * template sized for three. Single column, one row per region.
+ */
 @media (max-width: 1023px) {
   .board-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
 }
 
