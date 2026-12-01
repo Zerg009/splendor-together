@@ -139,7 +139,12 @@ Merchant houses, quays, caravans. More substantial, more prosperous.
 > A quay lined with terracotta warehouses, ships with deep red sails furled, barrels and crates stacked on red brick paving, a burning sunset behind.
 
 ### 27 — `t2-ruby-c`
-> A merchant caravan on a dusty red road at sunset, red earth, crimson blankets over the packs, long shadows, a red-gold sky.
+> A merchant caravan on a red-earth road through the European countryside at sunset, passing red-tiled farmhouses and a vineyard, mules under crimson blankets, long shadows, a red-gold sky. Not a desert: no mesas, no canyons, no covered wagons.
+
+*(First attempt drifted to the American West - mesas, a prairie schooner, and a flatter, more
+graphic rendering than the rest of the pack. "Red earth" plus "dusty road" reads as desert
+unless the scene is anchored to Europe, which is what the extra clauses are for. Worth watching
+on any other prompt whose colour word doubles as a landscape.)*
 
 ### 28 — `t2-onyx-a`
 > A merchant's house of dark basalt and black timber at night, iron lanterns either side of a heavy black door, wet black cobbles, deep shadow.

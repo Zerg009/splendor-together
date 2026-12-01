@@ -25,9 +25,16 @@ function downloadIndex(name: string): number {
   return m?.[1] === undefined ? 0 : Number(m[1]);
 }
 
+/** Filename with any trailing " (n)" and extension removed - i.e. the batch it belongs to. */
+function stem(name: string): string {
+  return name.replace(/\s*\(\d+\)/, "").replace(/\.[^.]+$/, "");
+}
+
 const files = readdirSync(dir)
   .filter((f) => /\.(jpe?g|png|webp)$/i.test(f) && f.startsWith(prefix) && !f.startsWith("_"))
-  .sort((a, b) => downloadIndex(a) - downloadIndex(b));
+  // Group by the generator's batch prefix first, then by download order within it, so a
+  // folder holding two batches lays out as two runs rather than interleaving them.
+  .sort((a, b) => stem(a).localeCompare(stem(b)) || downloadIndex(a) - downloadIndex(b));
 
 if (files.length === 0) {
   console.log(`no images in ${dir}${prefix === "" ? "" : ` matching "${prefix}*"`}`);
