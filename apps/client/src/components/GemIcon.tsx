@@ -34,9 +34,10 @@ export function GemIcon({
  * bonus corner. Falls back to the vector silhouette when the art pack has no gem images, so
  * the board is never waiting on them.
  *
- * The images are generated on a flat white ground rather than with transparency - every place
- * one is drawn already sits on a light chip or a white disc, so the white simply disappears,
- * and asking a generator for real alpha is unreliable.
+ * The images are generated on a flat white ground and cut out afterwards by `split-gems`,
+ * which measures each stone's silhouette from the pixels rather than keying a colour - the
+ * only approach that survives a white diamond on white. They carry real alpha, so a gem sits
+ * on the felt, on a light chip or over a painting equally well.
  */
 export function GemImage({
   theme,
@@ -49,14 +50,9 @@ export function GemImage({
 }) {
   const url = gemArtUrl(color);
   if (url === undefined) return <GemIcon theme={theme} color={color} size={size} />;
-  return (
-    <img
-      src={url}
-      alt={color}
-      style={{ width: size, height: size }}
-      className="shrink-0 rounded-full object-cover"
-    />
-  );
+  // `contain`, and no circular clip: the stones are cut out with real alpha, so they want to
+  // sit on whatever is behind them rather than be cropped into a disc of their own.
+  return <img src={url} alt={color} style={{ width: size, height: size }} className="shrink-0 object-contain" />;
 }
 
 /**
