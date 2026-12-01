@@ -42,6 +42,22 @@ const GEMS: Record<string, GemVisual> = {
   gold: { fill: "#eab308", accent: "#78350f", shapeName: "star", path: star(10, 4, 5, -90) },
 };
 
+/**
+ * "The Counting House" - a merchant's table after dark. A walnut room, a baize market, parchment
+ * for anything read, and gilt reserved for what a player can actually act on. Named here once
+ * so a component asks for `theme.palette.gilt`, never a bare hex, and a future theme pack can
+ * propose a different room without a single component changing.
+ */
+const COUNTING_HOUSE = {
+  ink: "#2a1b10",
+  cream: "#f3e7c9",
+  cream2: "#cdb68e",
+  gilt: "#f0cf75",
+  candle: "#f2b84b",
+  oxblood: "#7e231b",
+  smoke: "#d6c7a6",
+} as const;
+
 export const VECTOR_THEME: ThemePack = {
   id: "theme-vector",
   name: "Vector",
@@ -52,6 +68,10 @@ export const VECTOR_THEME: ThemePack = {
     3: { background: "#e8d9b5", border: "#7c5a2a", label: "III" },
   },
   nobleFrame: { background: "#f5efe3", border: "#8a6d3b" },
-  boardSurface: "#3b2a1c",
+  palette: COUNTING_HOUSE,
+  walnutTable: "#3b2a1c",
+  greenBaize: "#1f6b43",
+  parchment: COUNTING_HOUSE.cream,
+  leatherBlotter: "#4a2420",
   cardFace: "#fffdf7",
 };

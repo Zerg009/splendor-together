@@ -37,12 +37,14 @@ export function PlayerPanel({
   return (
     <div
       className={`flex flex-col gap-1 rounded-lg border-2 px-2 py-1.5 transition ${
-        isActive ? "border-amber-400 bg-amber-50/95 shadow-md shadow-amber-500/20" : "border-stone-300/70 bg-white/85"
+        isActive
+          ? "border-[var(--candle)] bg-[var(--candle)]/15 shadow-md shadow-[var(--candle)]/20"
+          : "border-[var(--cream-2)]/70 bg-[var(--parchment)]/90"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs font-semibold text-stone-800">{name}</span>
-        <span className="shrink-0 rounded-full bg-stone-800 px-1.5 py-0.5 text-[10px] font-bold text-white">
+        <span className="ch-body truncate text-xs font-semibold text-[var(--ink)]">{name}</span>
+        <span className="ch-numeral shrink-0 rounded-full bg-[var(--ink)] px-1.5 py-0.5 text-[10px] text-[var(--cream)]">
           {player.points}
         </span>
       </div>
@@ -50,9 +52,9 @@ export function PlayerPanel({
       {/* loose tokens */}
       <div
         ref={tokensAnchor}
-        className="flex min-h-[16px] flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-stone-700"
+        className="ch-body flex min-h-[16px] flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] font-semibold text-[var(--ink)]/85"
       >
-        {tokens.length === 0 && <span className="text-stone-400">no tokens</span>}
+        {tokens.length === 0 && <span className="text-[var(--ink)]/40">no tokens</span>}
         {tokens.map((c) => (
           <span key={c} className="inline-flex items-center gap-0.5">
             <GemIcon theme={theme} color={c} size={11} />
@@ -65,7 +67,7 @@ export function PlayerPanel({
       {bonuses.length > 0 && (
         <div
           ref={tableauAnchor}
-          className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t border-stone-200 pt-1 text-[10px] text-stone-600"
+          className="ch-body flex flex-wrap items-center gap-x-1.5 gap-y-0.5 border-t border-[var(--cream-2)]/60 pt-1 text-[10px] text-[var(--ink)]/75"
         >
           {bonuses.map((c) => (
             <span key={c} className="inline-flex items-center gap-0.5" title={`${player.bonuses[c]} ${c} bonus`}>
@@ -82,7 +84,7 @@ export function PlayerPanel({
             r.hidden ? <HiddenReservedCard key={`hidden-${i}`} theme={theme} tier={r.tier} /> : null,
           )}
         </div>
-        <span className="shrink-0 text-[10px] text-stone-500">
+        <span className="ch-body shrink-0 text-[10px] text-[var(--ink)]/60">
           {player.purchased.length}c{player.nobles.length > 0 ? ` · ${player.nobles.length}n` : ""}
         </span>
       </div>

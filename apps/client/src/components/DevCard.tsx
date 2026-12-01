@@ -9,10 +9,18 @@ import { CostDisc, GemIcon, GemImage } from "./GemIcon.js";
 
 export type { CardAffordance };
 
+/**
+ * Gilt is the one colour in this palette that means "you can act" - the design reserves it
+ * for exactly that, so every afford-signal on a card runs through it rather than a separate
+ * green. Selected adds ink on top of the gilt (a double rim) and a candle glow, since
+ * selecting a card is also what puts you on your own turn's action.
+ */
 function ringFor(affordance: CardAffordance, selected: boolean): string {
-  if (selected) return "ring-4 ring-amber-400 shadow-xl shadow-amber-500/30";
-  if (affordance === "buyable") return "ring-2 ring-emerald-400 shadow-lg shadow-emerald-500/40";
-  if (affordance === "affordable") return "ring-2 ring-emerald-400/40";
+  if (selected) {
+    return "ring-4 ring-[var(--gilt)] shadow-xl shadow-[var(--candle)]/40 outline outline-2 outline-offset-[-6px] outline-[var(--ink)]/70";
+  }
+  if (affordance === "buyable") return "ring-2 ring-[var(--gilt)] shadow-lg shadow-[var(--candle)]/45";
+  if (affordance === "affordable") return "ring-2 ring-[var(--gilt)]/45";
   return "";
 }
 
@@ -103,8 +111,8 @@ export function DevCard({
           so legibility stops depending on what was generated. The old floating numeral had
           measured 2.80:1 over a pale limestone scene.
         */}
-        <div className="card-points relative z-[1] flex items-center justify-between gap-[2cqh] bg-white/85 px-[5cqh] py-[2cqh]">
-          <span className="font-bold text-stone-900">{card.points > 0 ? card.points : ""}</span>
+        <div className="card-points relative z-[1] flex items-center justify-between gap-[2cqh] bg-[var(--parchment)]/90 px-[5cqh] py-[2cqh]">
+          <span className="ch-numeral text-[var(--ink)]">{card.points > 0 ? card.points : ""}</span>
           {/* 1.45em, not 1.15em. The box was already most of the header band, but the
               stone inside it is letterboxed by `object-contain` and carries a small margin
               from the installer, so what you actually saw was far smaller than the box. */}

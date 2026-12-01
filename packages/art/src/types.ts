@@ -29,14 +29,43 @@ export interface TierVisual {
   readonly label: string;
 }
 
+/**
+ * The named palette and surfaces of "The Counting House" - the design this theme implements.
+ * Kept as data rather than hard-coded in CSS so a future theme pack can propose a different
+ * room without touching a single component.
+ */
+export interface CountingHousePalette {
+  /** Text on parchment. */
+  readonly ink: string;
+  /** Text on wood and leather. */
+  readonly cream: string;
+  /** Secondary text on wood. */
+  readonly cream2: string;
+  /** You can act; selection. */
+  readonly gilt: string;
+  /** Your turn. */
+  readonly candle: string;
+  /** Urgent; blocks the game. */
+  readonly oxblood: string;
+  /** Waiting on someone else. */
+  readonly smoke: string;
+}
+
 export interface ThemePack {
   readonly id: string;
   readonly name: string;
   readonly gems: Readonly<Record<TokenColor, GemVisual>>;
   readonly tiers: Readonly<Record<Tier, TierVisual>>;
   readonly nobleFrame: { readonly background: string; readonly border: string };
-  /** The table the board sits on. */
-  readonly boardSurface: string;
+  readonly palette: CountingHousePalette;
+  /** The room: what the whole screen sits on. */
+  readonly walnutTable: string;
+  /** The shared market - bank, decks, cards, nobles. */
+  readonly greenBaize: string;
+  /** Anything you read: opponents, guidance, the log. */
+  readonly parchment: string;
+  /** Your own seat. */
+  readonly leatherBlotter: string;
   readonly cardFace: string;
 }
 

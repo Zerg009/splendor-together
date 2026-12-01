@@ -237,7 +237,21 @@ export function Board({
   return (
     <div
       className="board-screen p-2 sm:p-3"
-      style={{ "--table": theme.boardSurface } as React.CSSProperties}
+      style={
+        {
+          "--table": theme.walnutTable,
+          "--baize": theme.greenBaize,
+          "--parchment": theme.parchment,
+          "--leather": theme.leatherBlotter,
+          "--ink": theme.palette.ink,
+          "--cream": theme.palette.cream,
+          "--cream-2": theme.palette.cream2,
+          "--gilt": theme.palette.gilt,
+          "--candle": theme.palette.candle,
+          "--oxblood": theme.palette.oxblood,
+          "--smoke": theme.palette.smoke,
+        } as React.CSSProperties
+      }
     >
       <AnchorProvider value={registry}>
         {/* ------------------------------------------------------------ header */}
@@ -397,7 +411,7 @@ export function Board({
         />
 
         {errorMessage !== null && (
-          <div className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded bg-red-700 px-4 py-2 text-sm text-white shadow-lg">
+          <div className="ch-body fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded bg-[var(--oxblood)] px-4 py-2 text-sm text-[var(--cream)] shadow-lg">
             {errorMessage}
             <button onClick={onDismissError} className="ml-3 underline">
               dismiss

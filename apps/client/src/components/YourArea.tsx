@@ -92,10 +92,10 @@ function MiniCard({
     <>
       {art !== undefined && <img src={art} alt="" className="absolute inset-0 h-full w-full object-cover" />}
       <div
-        className="relative flex items-center justify-between bg-white/85 px-[3px] py-[1px] leading-none"
+        className="relative flex items-center justify-between bg-[var(--parchment)]/90 px-[3px] py-[1px] leading-none"
         style={{ fontSize: ink }}
       >
-        <span className="font-bold text-stone-900">{card.points > 0 ? card.points : ""}</span>
+        <span className="ch-numeral text-[var(--ink)]">{card.points > 0 ? card.points : ""}</span>
         <GemIcon theme={theme} color={card.bonus} size={ink} />
       </div>
     </>
@@ -275,7 +275,7 @@ export function YourStrip({
   return (
     <section
       className={`board-you flex shrink-0 items-center gap-4 rounded-lg border-2 px-3 py-1.5 transition ${
-        isActive ? "border-amber-400 bg-amber-50/95" : "border-stone-300/50 bg-white/85"
+        isActive ? "border-[var(--candle)] bg-[var(--candle)]/15" : "border-[var(--cream-2)]/50 bg-[var(--parchment)]/90"
       }`}
     >
       <span className="shrink-0 truncate text-xs font-semibold text-stone-800">{name} (you)</span>

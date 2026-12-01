@@ -1,0 +1,116 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 1080,
+      "title": "Board · 1920×1080 · your turn, card selected"
+    },
+    {
+      "file": "Desktop1366.dc.html",
+      "x": 2000,
+      "y": 0,
+      "w": 1366,
+      "h": 768,
+      "title": "Board · 1366×768 · waiting on Alice"
+    },
+    {
+      "file": "Tablet.dc.html",
+      "x": 3446,
+      "y": 0,
+      "w": 820,
+      "h": 1180,
+      "title": "Board · tablet portrait 820×1180"
+    },
+    {
+      "file": "Phone.dc.html",
+      "x": 4346,
+      "y": 0,
+      "w": 390,
+      "h": 1440,
+      "title": "Board · phone 390 (scrolls)"
+    },
+    {
+      "file": "CardAnatomy.dc.html",
+      "x": 0,
+      "y": 2100,
+      "w": 1600,
+      "h": 1000,
+      "title": "Development card · anatomy & states"
+    },
+    {
+      "file": "Language.dc.html",
+      "x": 1680,
+      "y": 2100,
+      "w": 1600,
+      "h": 1000,
+      "title": "Visual language"
+    },
+    {
+      "file": "Components.dc.html",
+      "x": 0,
+      "y": 3500,
+      "w": 2200,
+      "h": 1280,
+      "title": "Components & states"
+    },
+    {
+      "file": "YourSeat.dc.html",
+      "x": 2280,
+      "y": 3500,
+      "w": 1400,
+      "h": 800,
+      "title": "Your seat · fans, reserved, tokens"
+    },
+    {
+      "file": "Overlays.dc.html",
+      "x": 3760,
+      "y": 3500,
+      "w": 1800,
+      "h": 1200,
+      "title": "Modals & side drawer"
+    },
+    {
+      "file": "Motion.dc.html",
+      "x": 5640,
+      "y": 3500,
+      "w": 1200,
+      "h": 1000,
+      "title": "Motion choreography"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t_board",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 4736,
+      "text": "The board — four screen sizes",
+      "kind": "title1"
+    },
+    {
+      "id": "t_card",
+      "x": 0,
+      "y": 1800,
+      "w": 240,
+      "maxW": 3280,
+      "text": "The card & the visual language",
+      "kind": "title1"
+    },
+    {
+      "id": "t_comp",
+      "x": 0,
+      "y": 3200,
+      "w": 240,
+      "maxW": 6840,
+      "text": "Components, states, overlays, motion",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

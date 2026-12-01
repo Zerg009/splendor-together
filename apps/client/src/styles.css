@@ -1,7 +1,65 @@
+/*
+ * Alegreya family: one typeface doing every job in "The Counting House" rather than a system
+ * font pretending to be several. Black for prestige/numerals (cut the way a printed card's
+ * numeral is - heavy, a little calligraphic); ExtraBold for names and headings; the humanist
+ * Sans for anything read in a hurry (guidance, the log, buttons); the small-caps cut for
+ * labels only, never full sentences, so it stays a label and not a shout.
+ */
+@import url("https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;0,900;1,400&family=Alegreya+Sans:wght@400;500;700&family=Alegreya+Sans+SC:wght@500;700&display=swap");
 @import "tailwindcss";
 
 :root {
   color-scheme: light;
+
+  /*
+   * The Counting House palette, as CSS custom properties. `Board.tsx` also writes these from
+   * `theme.palette` onto the board root, so a future theme pack repaints the room without a
+   * single rule below changing - these root values are only what renders before a theme has
+   * mounted (the landing page, the lobby).
+   */
+  --table: #3b2a1c;
+  --baize: #1f6b43;
+  --parchment: #f3e7c9;
+  --leather: #4a2420;
+  --ink: #2a1b10;
+  --cream: #f3e7c9;
+  --cream-2: #cdb68e;
+  --gilt: #f0cf75;
+  --candle: #f2b84b;
+  --oxblood: #7e231b;
+  --smoke: #d6c7a6;
+
+  --font-display: "Alegreya", Georgia, serif;
+  --font-body: "Alegreya Sans", system-ui, sans-serif;
+  --font-label: "Alegreya Sans SC", "Alegreya Sans", system-ui, sans-serif;
+}
+
+/*
+ * The four type roles. Applied as classes rather than baked into every component's own
+ * className string, so the scale lives in exactly one place.
+ */
+.ch-numeral {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-style: normal;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ch-heading {
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+.ch-body {
+  font-family: var(--font-body);
+  font-weight: 500;
+}
+
+.ch-label {
+  font-family: var(--font-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 * {

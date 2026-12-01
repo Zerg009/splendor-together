@@ -53,7 +53,7 @@ export function NobleTile({
       className={`noble-tile relative shrink-0 overflow-hidden rounded-md border-2 text-left transition
         ${compact ? "" : "w-28"}
         ${selectable ? "cursor-pointer hover:brightness-110" : ""}
-        ${qualified ? "ring-2 ring-emerald-400 shadow-md shadow-emerald-500/30" : ""}`}
+        ${qualified ? "ring-2 ring-[var(--gilt)] shadow-md shadow-[var(--candle)]/35" : ""}`}
       style={{ background: theme.nobleFrame.background, borderColor: theme.nobleFrame.border }}
     >
       {/* object-top: a portrait's subject is its face, and the painting is taller than the
@@ -72,7 +72,7 @@ export function NobleTile({
       )}
 
       <div className="relative z-[1] flex h-full flex-col items-start gap-[3cqh] p-[5cqh]">
-        <span className={`noble-points font-bold ${hasArt ? "card-ink text-white" : "text-stone-800"}`}>
+        <span className={`noble-points ch-numeral ${hasArt ? "card-ink text-white" : "text-[var(--ink)]"}`}>
           {noble.points}
         </span>
         {!compact && (
