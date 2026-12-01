@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
 import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
+import { composePayment, paymentChoices } from "../lib/payment.js";
 import type { ChatLine, GameStore } from "../lib/store.js";
 import {
   type CardAffordance,
@@ -81,6 +82,7 @@ export function Board({
   const [draft, setDraft] = useState<GemColor[]>([]);
   const [selection, setSelection] = useState<Selection>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [payWithGold, setPayWithGold] = useState<ReadonlySet<GemColor>>(new Set());
 
   const legal = view.legalActions;
   const isMyTurn = view.active === view.seat;
@@ -92,6 +94,14 @@ export function Board({
   useEffect(() => {
     if (!canAct) setSelection(null);
   }, [canAct]);
+
+  // A gold-vs-gem toggle only means something for the card it was set on; carrying it to a
+  // different card selected next would silently change how *that* card gets paid for.
+  const selectionId =
+    selection === null ? null : selection.kind === "deck" ? `deck-${selection.tier}` : selection.cardId;
+  useEffect(() => {
+    setPayWithGold(new Set());
+  }, [selectionId]);
 
   // ---------------------------------------------------------------- gems
 
@@ -156,7 +166,8 @@ export function Board({
   function buildSelectedActions(): SelectedCardActions | null {
     if (selection === null) return null;
 
-    // A blind deck reserve has no face to show, so it only ever offers Reserve.
+    // A blind deck reserve has no face to show, so it only ever offers Reserve - buying,
+    // and so the gold-vs-gem choice, never applies here.
     if (selection.kind === "deck") {
       const tierCard = view.rows[selection.tier].visible.find((id): id is string => id !== null);
       if (tierCard === undefined) return null;
@@ -171,6 +182,9 @@ export function Board({
           setSelection(null);
         },
         onCancel: () => setSelection(null),
+        paymentChoices: [],
+        payWithGold: new Set(),
+        onTogglePayWithGold: () => undefined,
       };
     }
 
@@ -178,15 +192,21 @@ export function Board({
     const card = cardById(selection.cardId);
     const canReserveThis = selection.kind === "visible" && reservableVisible(selection.tier, selection.index);
 
+    // The canonical cheapest payment stays the floor; a gold-vs-gem toggle only ever composes
+    // an alternative on top of it, and falls back to it if the composed one is somehow invalid.
+    const choices = option !== undefined && me !== undefined ? paymentChoices(card, me) : [];
+    const payment =
+      option === undefined ? null : me === undefined ? option.payment : (composePayment(card, me, payWithGold) ?? option.payment);
+
     return {
       card,
-      payment: option?.payment ?? null,
+      payment,
       canReserve: canReserveThis,
       reserveBlockedReason:
         selection.kind === "reserved" ? null : reserveFull ? `Reserve full (${view.config.maxReserved})` : null,
       onBuy: () => {
-        if (option === undefined) return;
-        store.submitAction({ type: "purchase", source: option.source, payment: option.payment });
+        if (option === undefined || payment === null) return;
+        store.submitAction({ type: "purchase", source: option.source, payment });
         setSelection(null);
       },
       onReserve: () => {
@@ -195,6 +215,18 @@ export function Board({
         setSelection(null);
       },
       onCancel: () => setSelection(null),
+      paymentChoices: choices,
+      payWithGold,
+      onTogglePayWithGold: (colour) => {
+        if (me === undefined) return;
+        const next = new Set(payWithGold);
+        if (next.has(colour)) next.delete(colour);
+        else next.add(colour);
+        // The one authoritative check: a toggle that would overspend the shared gold pool
+        // simply does not apply, rather than submitting (or even displaying) a bad payment.
+        if (composePayment(card, me, next) === null) return;
+        setPayWithGold(next);
+      },
     };
   }
 

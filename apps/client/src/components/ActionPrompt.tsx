@@ -1,6 +1,7 @@
 import type { ThemePack } from "@splendor/art";
 import { TOKEN_COLORS, type Card as EngineCard, type GemColor, type TokenCount } from "@splendor/engine";
 import { AnimatePresence, motion } from "motion/react";
+import type { PaymentChoice } from "../lib/payment.js";
 import type { TurnPrompt } from "../lib/turnPrompt.js";
 import { GemIcon } from "./GemIcon.js";
 
@@ -32,11 +33,18 @@ export function ActionPrompt({ prompt }: { readonly prompt: TurnPrompt }) {
   );
 }
 
-/** Heading colour per tone; the card itself stays cream so it reads as paper on the table. */
-const CARD_TONE: Record<TurnPrompt["tone"], string> = {
-  idle: "text-stone-500",
-  yours: "text-emerald-800",
-  urgent: "text-amber-700",
+/**
+ * The three tones a turn can be in, named the way the design names them: **smoke** while
+ * someone else decides, **candle** while it's genuinely your move, **oxblood** when the game
+ * will not advance until you act (a forced discard, a noble to choose). Oxblood gets its own
+ * two-part shape - a header bar over a cream body - because "the game is stuck until you do
+ * this" is categorically more urgent than "here are your options," and a colour change alone
+ * underplays that; smoke and candle are closer in kind, so they stay one plain card apiece.
+ */
+const CARD_TONE: Record<TurnPrompt["tone"], { card: string; heading: string }> = {
+  idle: { card: "border-[var(--cream-2)]/70 bg-[var(--smoke)]", heading: "text-[var(--ink)]/70" },
+  yours: { card: "border-[var(--candle)] bg-[var(--candle)]/25", heading: "text-[var(--ink)]" },
+  urgent: { card: "border-[var(--oxblood)] bg-[var(--parchment)]", heading: "text-[var(--cream)]" },
 };
 
 /**
@@ -48,39 +56,59 @@ const CARD_TONE: Record<TurnPrompt["tone"], string> = {
  * do not currently allow is never printed here.
  */
 export function ActionCard({ prompt }: { readonly prompt: TurnPrompt }) {
+  const tone = CARD_TONE[prompt.tone];
+  const urgent = prompt.tone === "urgent";
+
+  const heading = (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.span
+        key={prompt.headline}
+        initial={{ opacity: 0, y: -4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: 4 }}
+        transition={{ duration: 0.15 }}
+        className={`ch-label text-sm ${tone.heading}`}
+      >
+        {prompt.headline}
+      </motion.span>
+    </AnimatePresence>
+  );
+
   return (
-    <div className="action-card flex flex-col gap-1.5 rounded-lg border-2 border-stone-400/60 bg-[#fdf8ec] px-3 py-2 shadow-lg">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span
-          key={prompt.headline}
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 4 }}
-          transition={{ duration: 0.15 }}
-          className={`text-sm font-bold uppercase tracking-wide ${CARD_TONE[prompt.tone]}`}
-        >
-          {prompt.headline}
-        </motion.span>
-      </AnimatePresence>
-
-      {prompt.options.length > 0 && (
-        <ul className="flex flex-col gap-0.5 border-t border-stone-300/70 pt-1.5">
-          {prompt.options.map((option) => (
-            <li key={option} className="flex gap-1.5 text-xs leading-snug text-stone-700">
-              <span aria-hidden="true" className="text-stone-400">
-                ▸
-              </span>
-              <span>{option}</span>
-            </li>
-          ))}
-        </ul>
+    <div className={`action-card ch-body flex flex-col overflow-hidden rounded-lg border-2 shadow-lg ${tone.card}`}>
+      {/* Oxblood's header bar carries the heading on its own strip; the other two tones put
+          the heading straight in the card's own padding - there is no second surface to put
+          a bar on without inventing one. */}
+      {urgent ? (
+        <div className="bg-[var(--oxblood)] px-3 py-1.5">{heading}</div>
+      ) : (
+        <div className="px-3 pt-2">{heading}</div>
       )}
 
-      {prompt.hint !== undefined && (
-        <p className="border-t border-stone-300/70 pt-1.5 text-[11px] italic leading-snug text-stone-500">
-          {prompt.hint}
-        </p>
-      )}
+      <div className="flex flex-col gap-1.5 px-3 pb-2 pt-1.5">
+        {prompt.options.length > 0 && (
+          <ul className="flex flex-col gap-0.5">
+            {prompt.options.map((option) => (
+              <li key={option} className="flex gap-1.5 text-xs leading-snug text-[var(--ink)]/85">
+                <span aria-hidden="true" className="text-[var(--gilt)]">
+                  ▸
+                </span>
+                <span>{option}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {prompt.hint !== undefined && (
+          <p
+            className={`text-[11px] italic leading-snug ${
+              prompt.options.length > 0 ? "border-t border-[var(--cream-2)]/70 pt-1.5" : ""
+            } text-[var(--ink)]/60`}
+          >
+            {prompt.hint}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -111,6 +139,45 @@ export interface SelectedCardActions {
   readonly onBuy: () => void;
   readonly onReserve: () => void;
   readonly onCancel: () => void;
+  /** Colours where gold could genuinely substitute the player's own gem. Empty = no choice. */
+  readonly paymentChoices: readonly PaymentChoice[];
+  readonly payWithGold: ReadonlySet<GemColor>;
+  readonly onTogglePayWithGold: (colour: GemColor) => void;
+}
+
+/**
+ * One colour's gem-or-gold toggle: "1 ruby — your ruby / gold instead." Two buttons rather
+ * than a single switch, so both options and which one is current are visible without having
+ * to remember what the other state looks like.
+ */
+function PayWithGoldToggle({
+  theme,
+  choice,
+  usingGold,
+  onToggle,
+}: {
+  readonly theme: ThemePack;
+  readonly choice: PaymentChoice;
+  readonly usingGold: boolean;
+  readonly onToggle: () => void;
+}) {
+  const optionClass = (active: boolean): string =>
+    `rounded px-1.5 py-0.5 text-[11px] font-semibold transition ${
+      active ? "bg-[var(--gilt)] text-[var(--ink)]" : "bg-black/20 text-white/70 hover:bg-black/30"
+    }`;
+  return (
+    <div className="flex items-center gap-1.5 text-xs text-white/90">
+      <span className="inline-flex items-center gap-1">
+        {choice.need} <GemIcon theme={theme} color={choice.colour} size={12} />
+      </span>
+      <button type="button" onClick={() => usingGold && onToggle()} className={optionClass(!usingGold)}>
+        your {choice.colour}
+      </button>
+      <button type="button" onClick={() => !usingGold && onToggle()} className={optionClass(usingGold)}>
+        gold instead
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -169,12 +236,32 @@ export function ActionBar({
             {selected.card.points > 0 && <span className="opacity-80">{selected.card.points} pt</span>}
           </span>
 
+          {/*
+            Gold-vs-gem, one toggle per colour that genuinely offers a choice. Rendered next to
+            the Buy button rather than inside it, since it is information about the payment
+            Buy is about to make, not a second control competing with it - clicking a toggle
+            changes what Buy will do, it never submits anything by itself.
+          */}
+          {selected.payment !== null && selected.paymentChoices.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded bg-black/20 px-2 py-1">
+              {selected.paymentChoices.map((choice) => (
+                <PayWithGoldToggle
+                  key={choice.colour}
+                  theme={theme}
+                  choice={choice}
+                  usingGold={selected.payWithGold.has(choice.colour)}
+                  onToggle={() => selected.onTogglePayWithGold(choice.colour)}
+                />
+              ))}
+            </div>
+          )}
+
           {selected.payment !== null ? (
             <button
               type="button"
               disabled={disabled}
               onClick={selected.onBuy}
-              className="inline-flex items-center gap-1.5 rounded bg-emerald-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-400 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded bg-[var(--gilt)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:brightness-105 disabled:opacity-50"
             >
               Buy <PaymentSummary theme={theme} payment={selected.payment} />
             </button>
