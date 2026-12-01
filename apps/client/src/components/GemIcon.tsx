@@ -135,12 +135,17 @@ export function CostDisc({
         gem grows inside it instead.
       */}
       <span
-        className="pointer-events-none absolute right-0 top-1/2 flex w-[0.95em] -translate-y-1/2 translate-x-[38%] items-center justify-center rounded-full"
+        className="pointer-events-none absolute right-0 top-1/2 flex w-[1.05em] -translate-y-1/2 translate-x-[38%] items-center justify-center"
         style={{
-          // A pale rim and a shadow: the stone has to separate from the white ring it rides on
-          // *and* from the painting behind the card.
-          boxShadow: "0 0 0 0.06em rgb(255 255 255 / 0.9), 0 0 0.12em 0.06em rgb(0 0 0 / 0.55)",
-          background: "rgb(255 255 255 / 0.9)",
+          /*
+           * A white outline that follows the stone's own silhouette, not a white disc behind
+           * it. Four hard drop-shadows at the compass points trace the alpha edge, which is
+           * what gives an outline the shape of the gem; a disc would hide the very silhouette
+           * that tells a colourblind player which gem this is. The last shadow is a soft dark
+           * one, so the stone also separates from a pale painting.
+           */
+          filter:
+            "drop-shadow(0.055em 0 0 #fff) drop-shadow(-0.055em 0 0 #fff) drop-shadow(0 0.055em 0 #fff) drop-shadow(0 -0.055em 0 #fff) drop-shadow(0 0 0.07em rgb(0 0 0 / 0.65))",
         }}
         aria-hidden="true"
       >

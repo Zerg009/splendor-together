@@ -17,13 +17,19 @@ import { GemIcon, GemImage } from "./GemIcon.js";
  * cards go to the opposite corner, and the bottom keeps only prestige and loose tokens.
  */
 
-/** Width of a card in a stack. The left column is 208px, so five fans and their gaps fit. */
-const CARD_W = 36;
+/**
+ * Width of a card in a stack.
+ *
+ * Five fans across a 208px column forced these down to 36px, which was too small to read.
+ * They are laid out three to a row instead - the column has height to spare and width it
+ * does not - which buys 72px per card, nearly double, for one extra row of height.
+ */
+const CARD_W = 62;
 const CARD_H = Math.round(CARD_W / 0.7);
 /** How much of a card peeks out below the one above it, when there is room for the full fan. */
-const FULL_STRIP = 13;
-/** A stack never grows past this, however many cards are in it. */
-const MAX_STACK_H = 240;
+const FULL_STRIP = 20;
+/** A stack never grows past this, however many cards are in it. Two rows have to fit. */
+const MAX_STACK_H = 190;
 /**
  * How many cards actually get fanned out.
  *
@@ -137,7 +143,7 @@ export function OwnedStacks({ player, theme }: { readonly player: RedactedPlayer
   })).filter((group) => group.cards.length > 0);
 
   return (
-    <div ref={tableauAnchor} className="owned-stacks flex items-start justify-center gap-1">
+    <div ref={tableauAnchor} className="owned-stacks">
       {byColour.length === 0 && <span className="text-[11px] text-white/40">no cards yet</span>}
       {byColour.map(({ colour, cards }) => (
         <OwnedStack key={colour} theme={theme} colour={colour} cards={cards} />

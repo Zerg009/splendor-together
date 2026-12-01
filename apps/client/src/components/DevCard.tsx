@@ -97,7 +97,10 @@ export function DevCard({
         */}
         <div className="card-points relative z-[1] flex items-center justify-between gap-[2cqh] bg-white/85 px-[5cqh] py-[2cqh]">
           <span className="font-bold text-stone-900">{card.points > 0 ? card.points : ""}</span>
-          <GemImage theme={theme} color={card.bonus} size="1.15em" />
+          {/* 1.45em, not 1.15em. The box was already most of the header band, but the
+              stone inside it is letterboxed by `object-contain` and carries a small margin
+              from the installer, so what you actually saw was far smaller than the box. */}
+          <GemImage theme={theme} color={card.bonus} size="1.45em" />
         </div>
 
         {/* The art owns the middle; costs sit on top of it rather than in a band of their own. */}

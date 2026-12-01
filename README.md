@@ -95,10 +95,12 @@ feature unreachable without a mouse. A purchased-card fan tightens as the stack 
 at fourteen with a "+N", because below about five pixels a covered card's strip stops being
 readable and the stack becomes a solid block.
 
-Moving all that off the bottom handed roughly 66px back to the card rows. Measured by
-constraining the board's height directly, cards run 97px at a 700px viewport, 113px at 768px
-and 152px at 936px, with the tier rows centred to the pixel at every size and no scrolling in
-either axis.
+Noble tiles are sized as a *proportion* of a card rather than a fixed height - the printed
+tiles are roughly two thirds of a printed card, and a fixed height only holds that at one
+window size. Measured by constraining the board's height, cards run 97px wide at a 700px
+viewport through to 175px at 1080px, and the noble stays between 0.58 and 0.71 of a card's
+height across that whole range. Tier rows centre to the pixel at every size and nothing
+scrolls in either axis.
 
 **The board is illustrated.** All 45 card paintings and 10 noble portraits are in - 15 (tier x gem colour) buckets of
 three variants, so a few cards share a picture exactly as the printed deck does. They are ours,

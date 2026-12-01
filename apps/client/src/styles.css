@@ -145,8 +145,20 @@ button {
   aspect-ratio: 1;
 }
 
+/*
+ * Roughly two thirds of a card's height, which is the proportion the printed tiles have
+ * against the printed cards. Worth the space: these are the only portraits on the board, and
+ * at 6rem they read as decoration rather than as something to play toward.
+ *
+ * Scaled rather than fixed, and that is the whole point. A fixed 8.25rem gave the right
+ * proportion at 936px and fell apart everywhere else - 0.88 of a card at 768px and 1.04 at
+ * 700px, where the nobles ended up *taller* than the cards they are meant to be two thirds
+ * of. Tying it to viewport height holds the ratio between roughly 0.64 and 0.71 across the
+ * whole range. It cannot be tied to the card height directly: cards are sized from the
+ * height this strip leaves over, so that would be circular.
+ */
 .noble-row .noble-tile {
-  height: 6rem;
+  height: clamp(4.5rem, 14dvh, 9rem);
 }
 
 .board-left .noble-tile {
@@ -182,9 +194,17 @@ button {
   margin-top: 0.5rem;
 }
 
-/* Five colour fans side by side; the column is 13rem, so 5 x 36px and their gaps fit. */
+/*
+ * Colour fans, three to a row. Five across a 13rem column squeezed each card to 36px; the
+ * column has height going spare and width it does not, so trading one row of height for
+ * nearly double the card width is the better bargain.
+ */
 .owned-stacks {
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: center;
+  align-items: start;
+  gap: 0.25rem 0.375rem;
 }
 
 /*
