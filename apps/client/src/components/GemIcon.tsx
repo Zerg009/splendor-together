@@ -90,10 +90,13 @@ export function TokenPip({
 }
 
 /**
- * The cost disc used on a card face: a filled circle in the gem's colour with the count on it,
- * the way the printed card does it. The gem's silhouette sits behind the number at low opacity
- * so shape still distinguishes the colours - stacked vertically down the card's lower left,
- * these are the single most-read thing on the board.
+ * A cost, drawn the way the printed card draws it: the number in a coloured disc with a solid
+ * white ring, and the gem itself sitting small on the right of that ring.
+ *
+ * The gem is what keeps this readable for a colourblind player. Colour alone is not a signal,
+ * and reading costs is exactly where that matters most - so the stone's silhouette rides on
+ * the border rather than the colour being left to do the work on its own. A faint drop shadow
+ * keeps the pale ones, diamond especially, from disappearing into the white ring.
  */
 export function CostDisc({
   theme,
@@ -108,23 +111,33 @@ export function CostDisc({
 }) {
   if (count <= 0) return null;
   const visual = theme.gems[color];
-  // Diamond and gold are pale enough that white numerals vanish on them.
+  const gem = gemArtUrl(color);
+  // Diamond and gold are pale enough that a white numeral vanishes on them.
   const ink = color === "diamond" || color === "gold" ? "#1c1917" : "#ffffff";
   return (
     <span
-      className={`relative inline-flex items-center justify-center rounded-full font-bold leading-none ${className}`}
+      className={`relative inline-flex aspect-square items-center justify-center rounded-full font-bold leading-none ${className}`}
       style={{
         background: visual.fill,
-        border: `0.12em solid ${visual.accent}`,
+        border: "0.13em solid #ffffff",
+        // A hairline outside the white ring, so the disc still has an edge on a pale painting.
+        boxShadow: "0 0 0 0.05em rgb(0 0 0 / 0.45)",
         color: ink,
-        aspectRatio: "1",
       }}
       title={`${count} ${color}`}
     >
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="absolute inset-0 h-full w-full opacity-30">
-        <path d={visual.path} fill="none" stroke={ink} strokeWidth={2} />
-      </svg>
       <span className="relative">{count}</span>
+      <span
+        className="pointer-events-none absolute right-0 top-1/2 flex w-[0.66em] -translate-y-1/2 translate-x-[42%] items-center justify-center"
+        style={{ filter: "drop-shadow(0 0 0.06em rgb(0 0 0 / 0.75))" }}
+        aria-hidden="true"
+      >
+        {gem === undefined ? (
+          <GemIcon theme={theme} color={color} size="100%" />
+        ) : (
+          <img src={gem} alt="" className="w-full object-contain" />
+        )}
+      </span>
     </span>
   );
 }

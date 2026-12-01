@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "install-art": "tsx src/install.ts",
+    "split-gems": "tsx src/split-sheet.mts --keys gems --rows 2 --cols 3 --bg white",
+    "split-backs": "tsx src/split-sheet.mts --keys backs --rows 1 --cols 3 --bg checker",
     "check-queue": "tsx src/check-queue.ts",
     "check-contrast": "tsx src/check-contrast.mts",
+    "verify-pack": "tsx src/verify-pack.mts",
     "sheet": "tsx src/sheet.mts",
     "peek-nobles": "tsx src/peek-nobles.mts",
-    "split-gems": "tsx src/split-gems.mts",
     "peek-gems": "tsx src/peek-gems.mts",
     "typecheck": "tsc --noEmit"
   },
