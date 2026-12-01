@@ -36,12 +36,42 @@ button {
    second set of breakpoints to keep in sync.
    --------------------------------------------------------------------------- */
 
+/*
+ * The table. Flat green read as a spreadsheet with cards on it; what the board wants is a
+ * surface with some depth to it, so this is layered: a warm pool of light where the cards
+ * are, broad plank seams, a fine diagonal grain, and a base gradient that darkens toward the
+ * corners. All CSS - a texture image would be another asset to keep in step with the pack,
+ * and at this scale gradients do the job.
+ */
 .board-screen {
   /* dvh, not vh: mobile browser chrome shrinks the real viewport. */
   height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* The vignette below is an absolutely positioned pseudo-element; it needs a container. */
+  position: relative;
+  background-color: var(--table);
+  background-image:
+    radial-gradient(ellipse 110% 80% at 50% 38%, rgb(255 206 140 / 0.14), transparent 68%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.22) 0 2px, transparent 2px 172px),
+    repeating-linear-gradient(87deg, rgb(255 255 255 / 0.022) 0 2px, rgb(0 0 0 / 0.03) 2px 6px),
+    linear-gradient(165deg, #4b3624 0%, #3a2819 55%, #281a11 100%);
+}
+
+/* A soft vignette, so the eye lands on the cards rather than the corners. */
+.board-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(ellipse 95% 80% at 50% 45%, transparent 55%, rgb(0 0 0 / 0.42) 100%);
+}
+
+.board-screen > * {
+  position: relative;
+  z-index: 1;
 }
 
 .board-grid {

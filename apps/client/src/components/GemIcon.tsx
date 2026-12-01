@@ -103,26 +103,37 @@ export function CostDisc({
   color,
   count,
   className = "",
+  shape = "disc",
 }: {
   readonly theme: ThemePack;
   readonly color: TokenColor;
   readonly count: number;
   readonly className?: string;
+  /**
+   * Cards use discs and noble tiles use rectangles, which is how the printed components do
+   * it - and it is a useful second signal, telling you at a glance whether you are reading a
+   * card's price or a noble's requirement.
+   */
+  readonly shape?: "disc" | "rect";
 }) {
   if (count <= 0) return null;
   const visual = theme.gems[color];
   const gem = gemArtUrl(color);
   // Diamond and gold are pale enough that a white numeral vanishes on them.
   const ink = color === "diamond" || color === "gold" ? "#1c1917" : "#ffffff";
+  const rect = shape === "rect";
   return (
     <span
-      className={`relative inline-flex aspect-square items-center justify-center rounded-full font-bold leading-none ${className}`}
+      className={`relative inline-flex items-center justify-center font-bold leading-none ${
+        rect ? "rounded-[0.22em]" : "aspect-square rounded-full"
+      } ${className}`}
       style={{
         background: visual.fill,
         border: "0.13em solid #ffffff",
-        // A hairline outside the white ring, so the disc still has an edge on a pale painting.
+        // A hairline outside the white border, so the chip still has an edge on a pale ground.
         boxShadow: "0 0 0 0.05em rgb(0 0 0 / 0.45)",
         color: ink,
+        ...(rect ? { aspectRatio: "1.35", paddingRight: "0.42em" } : {}),
       }}
       title={`${count} ${color}`}
     >

@@ -52,6 +52,6 @@ export const VECTOR_THEME: ThemePack = {
     3: { background: "#e8d9b5", border: "#7c5a2a", label: "III" },
   },
   nobleFrame: { background: "#f5efe3", border: "#8a6d3b" },
-  boardFelt: "#14532d",
+  boardSurface: "#3b2a1c",
   cardFace: "#fffdf7",
 };

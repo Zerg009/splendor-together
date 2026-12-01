@@ -84,7 +84,14 @@ export function NobleTile({
         )}
         <div className="noble-cost flex flex-col gap-[0.15em]">
           {requirements.map((c) => (
-            <CostDisc key={c} theme={theme} color={c} count={noble.requires[c]} className="w-[1.5em] text-[1em]" />
+            <CostDisc
+              key={c}
+              theme={theme}
+              color={c}
+              count={noble.requires[c]}
+              shape="rect"
+              className="w-[1.9em] text-[1em]"
+            />
           ))}
         </div>
       </div>

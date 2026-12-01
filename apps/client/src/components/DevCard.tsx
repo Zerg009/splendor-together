@@ -24,6 +24,7 @@ export function DevCard({
   interactive = false,
   shortfall = null,
   artUrl,
+  registerAnchor = true,
   onSelect,
 }: {
   readonly card: EngineCard;
@@ -37,11 +38,18 @@ export function DevCard({
   /** Illustration for this card, from `lib/artPack.ts`. Optional throughout: a card with no
    *  art renders on the plain face, which is how the whole board looked before M7. */
   readonly artUrl?: string;
+  /**
+   * Whether this copy claims the card's flight anchor. A card can be drawn more than once -
+   * a reserved thumbnail and the full-size preview of the same card - and the registry is a
+   * Map keyed by anchor name, so a second copy would silently win and flights would start
+   * from whichever mounted last. The persistent copy keeps the anchor; previews opt out.
+   */
+  readonly registerAnchor?: boolean;
   readonly onSelect?: () => void;
 }) {
   const frame = theme.tiers[card.tier];
   const dimmed = affordance === "unaffordable" && !selected;
-  const anchorRef = useAnchor(anchors.card(card.id));
+  const anchorRef = useAnchor(registerAnchor ? anchors.card(card.id) : undefined);
   const hasArt = artUrl !== undefined;
   const costs = GEM_COLORS.filter((c) => card.cost[c] > 0);
 

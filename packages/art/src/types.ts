@@ -35,7 +35,8 @@ export interface ThemePack {
   readonly gems: Readonly<Record<TokenColor, GemVisual>>;
   readonly tiers: Readonly<Record<Tier, TierVisual>>;
   readonly nobleFrame: { readonly background: string; readonly border: string };
-  readonly boardFelt: string;
+  /** The table the board sits on. */
+  readonly boardSurface: string;
   readonly cardFace: string;
 }
 

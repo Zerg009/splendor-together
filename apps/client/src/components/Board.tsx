@@ -236,8 +236,8 @@ export function Board({
 
   return (
     <div
-      className="board-screen bg-[var(--felt)] p-2 sm:p-3"
-      style={{ "--felt": theme.boardFelt } as React.CSSProperties}
+      className="board-screen p-2 sm:p-3"
+      style={{ "--table": theme.boardSurface } as React.CSSProperties}
     >
       <AnchorProvider value={registry}>
         {/* ------------------------------------------------------------ header */}

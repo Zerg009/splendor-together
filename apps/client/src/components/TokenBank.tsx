@@ -32,19 +32,19 @@ function TokenPile({
       onClick={onClick}
       disabled={!clickable && picked === 0}
       aria-label={`${colour}: ${count} available`}
-      className={`relative flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-full border-2 bg-white/90 transition
+      className={`relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-full border-2 bg-white/90 transition
         ${picked > 0 ? "border-amber-400 ring-2 ring-amber-300" : "border-transparent"}
         ${clickable ? "hover:scale-105" : ""}
         disabled:opacity-35`}
     >
-      <GemImage theme={theme} color={colour} size={26} />
+      <GemImage theme={theme} color={colour} size={38} />
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={count}
           initial={{ scale: 1.4, opacity: 0.4 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.2 }}
-          className="text-[11px] font-bold text-stone-700"
+          className="text-xs font-bold text-stone-700"
         >
           {count}
         </motion.span>
@@ -64,11 +64,11 @@ function GoldPile({ theme, count }: { readonly theme: ThemePack; readonly count:
   return (
     <div
       ref={anchorRef}
-      className="flex h-12 w-12 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-transparent bg-white/50"
+      className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-transparent bg-white/50"
       title="Gold (joker) - taken only by reserving a card"
     >
-      <GemImage theme={theme} color="gold" size={26} />
-      <span className="text-[11px] font-bold text-stone-700">{count}</span>
+      <GemImage theme={theme} color="gold" size={38} />
+      <span className="text-xs font-bold text-stone-700">{count}</span>
     </div>
   );
 }

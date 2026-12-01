@@ -67,6 +67,14 @@ export const STACK_LIMIT = MAX_STACK_H;
 /** Below this a covered card's header strip stops being readable, which defeats the fan. */
 export const MIN_READABLE_STRIP = 5;
 
+/**
+ * `exactOptionalPropertyTypes` forbids handing an optional prop an explicit `undefined`, so a
+ * card with no illustration has to omit it rather than pass nothing.
+ */
+function artProp(url: string | undefined): { readonly artUrl?: string } {
+  return url === undefined ? {} : { artUrl: url };
+}
+
 /** A card shrunk to its header strip: the painting, its prestige and its gem. */
 function MiniCard({
   theme,
@@ -153,9 +161,9 @@ export function OwnedStacks({ player, theme }: { readonly player: RedactedPlayer
 }
 
 /** Thumbnail width in the reserved corner, and the slice of each card left visible. */
-const RESERVE_W = 62;
+const RESERVE_W = 72;
 const RESERVE_H = Math.round(RESERVE_W / 0.7);
-const RESERVE_STRIP = 26;
+const RESERVE_STRIP = 30;
 
 /**
  * Reserved cards, stacked in the corner with a full-size preview on hover.
@@ -186,7 +194,10 @@ export function ReservedCorner({
   const reserveAnchor = useAnchor(anchors.reserve(player.seat));
   const [preview, setPreview] = useState<string | null>(null);
 
-  const mine = player.reserved.flatMap((r) => (r.hidden ? [] : [r.cardId]));
+  // Scoring cards first, so the prestige you are holding is what the stack shows you.
+  const mine = player.reserved
+    .flatMap((r) => (r.hidden ? [] : [r.cardId]))
+    .sort((a, b) => cardById(b).points - cardById(a).points || cardById(b).tier - cardById(a).tier);
   const stackH = mine.length > 0 ? (mine.length - 1) * RESERVE_STRIP + RESERVE_H : 10;
 
   return (
@@ -195,30 +206,32 @@ export function ReservedCorner({
         reserved {mine.length}/{maxReserved}
       </span>
       <div className="relative" style={{ width: RESERVE_W, height: stackH }} ref={reserveAnchor}>
+        {/*
+          A real `DevCard`, just small: the same frame, header band, costs and rings as on the
+          board, rather than a separate thumbnail that drifts out of step with it. The wrapper
+          is a plain div because `DevCard` already renders a button, and nesting buttons is
+          invalid - React's onFocus is focusin and bubbles, so keyboard focus still reaches it.
+        */}
         {mine.map((cardId, i) => (
-          <button
+          <div
             key={cardId}
-            type="button"
-            onClick={() => onSelectReserved(cardId)}
             onMouseEnter={() => setPreview(cardId)}
             onMouseLeave={() => setPreview((c) => (c === cardId ? null : c))}
             onFocus={() => setPreview(cardId)}
             onBlur={() => setPreview((c) => (c === cardId ? null : c))}
-            title={`Reserved: tier ${theme.tiers[cardById(cardId).tier].label} ${cardById(cardId).bonus}`}
-            className={`absolute right-0 overflow-hidden rounded border-2 shadow-md transition hover:-translate-x-1
-              ${selectedReservedId === cardId ? "ring-2 ring-amber-400" : ""}
-              ${buyableReservedIds.has(cardId) ? "ring-2 ring-emerald-400" : ""}`}
-            style={{
-              top: i * RESERVE_STRIP,
-              width: RESERVE_W,
-              height: RESERVE_H,
-              zIndex: i,
-              background: theme.cardFace,
-              borderColor: theme.tiers[cardById(cardId).tier].border,
-            }}
+            className="absolute right-0 transition hover:-translate-x-1"
+            style={{ top: i * RESERVE_STRIP, width: RESERVE_W, height: RESERVE_H, zIndex: i }}
           >
-            <MiniCard theme={theme} cardId={cardId} width={RESERVE_W} />
-          </button>
+            <DevCard
+              card={cardById(cardId)}
+              theme={theme}
+              affordance={buyableReservedIds.has(cardId) ? "buyable" : "idle"}
+              selected={selectedReservedId === cardId}
+              interactive
+              onSelect={() => onSelectReserved(cardId)}
+              {...artProp(cardArtUrl(cardById(cardId)))}
+            />
+          </div>
         ))}
 
         {/*
@@ -228,16 +241,14 @@ export function ReservedCorner({
         */}
         {preview !== null && (
           <div className="reserved-preview pointer-events-none absolute bottom-0 right-full z-30 mr-2">
+            {/* The thumbnail already holds this card's flight anchor; a second copy would
+                silently take it over and flights would start from the preview instead. */}
             <DevCard
               card={cardById(preview)}
               theme={theme}
               affordance="idle"
-              // `exactOptionalPropertyTypes` forbids passing an explicit `undefined`, so a
-              // card with no illustration has to omit the prop rather than hand it nothing.
-              {...(() => {
-                const art = cardArtUrl(cardById(preview));
-                return art === undefined ? {} : { artUrl: art };
-              })()}
+              registerAnchor={false}
+              {...artProp(cardArtUrl(cardById(preview)))}
             />
           </div>
         )}
