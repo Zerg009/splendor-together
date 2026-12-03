@@ -32,6 +32,7 @@ import { GameOverScreen } from "./GameOverScreen.js";
 import { NobleChoiceModal } from "./NobleChoiceModal.js";
 import { NobleTile, VisitedNobleSlot } from "./NobleTile.js";
 import { PlayerSeat } from "./PlayerSeat.js";
+import { RailHeader } from "./rail/RailHeader.js";
 import { SidePanel } from "./SidePanel.js";
 import { TokenBank } from "./TokenBank.js";
 
@@ -306,53 +307,6 @@ export function Board({
       }
     >
       <AnchorProvider value={registry}>
-        {/* ------------------------------------------------------------ header */}
-        <header className="sticky top-0 z-20 mb-2 flex shrink-0 items-center gap-2">
-          <button
-            onClick={() => {
-              if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
-            }}
-            className="shrink-0 rounded px-2 py-1 text-xs font-semibold text-white/60 hover:bg-white/10 hover:text-white"
-          >
-            &larr; Leave
-          </button>
-          {roomCode !== null && (
-            <span className="ch-label shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70">
-              Room {roomCode}
-            </span>
-          )}
-          <span className="shrink-0 text-xs text-white/60">
-            Round {view.round + 1}
-            {view.finalRound ? " · final round" : ""}
-          </span>
-
-          <div className="min-w-0 flex-1" />
-
-          <button
-            onClick={() => {
-              setSideTab("chat");
-              setPanelOpen(true);
-            }}
-            aria-label="Open chat"
-            className="relative shrink-0 rounded px-2 py-1 text-lg leading-none text-white/60 hover:bg-white/10 hover:text-white"
-          >
-            &#128172;
-            {unreadChat > 0 && (
-              <span className="ch-numeral absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--gilt)] px-1 text-[10px] text-[var(--ink)]">
-                {unreadChat}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setPanelOpen(true)}
-            aria-label="Open game log and chat"
-            className="shrink-0 rounded px-2 py-1 text-lg leading-none text-white/60 hover:bg-white/10 hover:text-white"
-          >
-            &#9776;
-          </button>
-        </header>
-
         {/* -------------------------------------------------------------- board */}
         <div className="board-grid">
           {/* The bank: a vertical pile of tokens, on its own now that nobles have their own
@@ -411,6 +365,21 @@ export function Board({
               different density. Rendering your own seat here - and nowhere else - is what
               keeps every flight anchor claimed exactly once. */}
           <aside className="board-rail flex min-h-0 flex-col gap-2">
+            <RailHeader
+              roomCode={roomCode}
+              round={view.round + 1}
+              finalRound={view.finalRound}
+              unreadChat={unreadChat}
+              onLeave={() => {
+                if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
+              }}
+              onOpenChat={() => {
+                setSideTab("chat");
+                setPanelOpen(true);
+              }}
+              onOpenMenu={() => setPanelOpen(true)}
+            />
+
             {/* Opponents only, and only this part scrolls. Your own seat sits outside this
                 scrolling ancestor on purpose: its reserved-card preview pops out to the left
                 via `position: absolute`, and a scrolling ancestor forces that overflow to clip

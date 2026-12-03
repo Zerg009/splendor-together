@@ -146,7 +146,7 @@ button {
    * centre depends on its width - so it can be fixed for its own reasons (a stable budget for
    * owned-card columns) without reopening that dependency.
    */
-  grid-template-columns: 7rem minmax(0, 1fr) 8.5rem 16rem;
+  grid-template-columns: 7rem minmax(0, 1fr) 11rem 28rem;
   align-items: stretch;
   gap: 0.5rem;
 }
@@ -157,11 +157,21 @@ button {
   min-height: 0;
 }
 
+/*
+ * `container-type: size` so the market can size cards from its own width, not only its height -
+ * safe here specifically because both of board-center's dimensions already resolve from
+ * outside its own content: height flows down from `.board-grid`'s stretch (independent of
+ * content, as today), and width comes from the `minmax(0, 1fr)` track, which is only knowable
+ * because the flanking tracks are fixed (the constraint documented above). A container with
+ * `contain: size` that *couldn't* get its size from outside would collapse to nothing - this one
+ * can't, because nothing about it depends on its own content in the first place.
+ */
 .board-center {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   min-height: 0;
+  container-type: size;
 }
 
 .tier-stack {
@@ -169,25 +179,38 @@ button {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  /* Only matters when the width budget binds below - see --card-h. In the ordinary
+     height-bound case the three rows already sum to exactly 100cqh and this is a no-op. */
+  justify-content: center;
   gap: 0.5rem;
+  /*
+   * A card's height is capped by whichever budget is tighter: the vertical room three rows
+   * actually have, or the horizontal room five cards in a row actually have, converted to a
+   * height via the 7:10 ratio. Only one of these ever binds on a given screen - tall and narrow
+   * hits the height budget (the only case before the rail widened to 28rem); wide and short
+   * hits the width budget instead. `.dev-card`'s old `height: 100%` only ever answered the
+   * height question, which is what let the market run wider than its own column.
+   */
+  --row-h: calc((100cqh - 1rem) / 3);
+  --card-w-budget: calc((100cqw - 2rem) / 5);
+  --card-h: min(var(--row-h), calc(var(--card-w-budget) * 10 / 7));
 }
 
 .tier-row {
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 auto;
   display: flex;
   gap: 0.5rem;
   justify-content: center;
-  align-items: stretch;
+  align-items: center;
 }
 
 /*
- * A card is sized entirely by its row: full height, with the 7:10 ratio giving
- * the width. `container-type: size` then lets everything inside scale in `cqh`
+ * A card is sized from `--card-h` (set on `.tier-stack`, inherited down), with the 7:10 ratio
+ * deriving the width. `container-type: size` then lets everything inside scale in `cqh`
  * (100cqh == the card's own height), so text and icons shrink with the card.
  */
 .dev-card {
-  height: 100%;
+  height: var(--card-h);
   aspect-ratio: 7 / 10;
   flex: 0 0 auto;
   container-type: size;
@@ -326,6 +349,12 @@ button {
   .board-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto auto minmax(0, 1fr) auto;
+  }
+  /* The rail now carries the header (Leave / room code / round / chat / menu), which has to
+     stay the first thing on screen even though the single-column fallback would otherwise put
+     it last, after the market and nobles. */
+  .board-rail {
+    order: -1;
   }
 }
 
