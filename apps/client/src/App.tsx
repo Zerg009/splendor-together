@@ -67,7 +67,7 @@ export default function App() {
         view={state.playerView}
         theme={theme}
         store={store}
-        names={names}
+        seats={state.roomState?.seats ?? []}
         chat={state.chat}
         roomCode={state.roomCode}
         pendingAction={state.pendingAction}

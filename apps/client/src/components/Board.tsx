@@ -8,7 +8,7 @@ import {
   cardById,
   nobleById,
 } from "@splendor/engine";
-import type { PlayerView } from "@splendor/protocol";
+import type { PlayerView, SeatInfo } from "@splendor/protocol";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
@@ -61,7 +61,7 @@ export function Board({
   view,
   theme,
   store,
-  names,
+  seats,
   chat,
   roomCode,
   pendingAction,
@@ -72,7 +72,7 @@ export function Board({
   readonly view: PlayerView;
   readonly theme: ThemePack;
   readonly store: GameStore;
-  readonly names: readonly string[];
+  readonly seats: readonly SeatInfo[];
   readonly chat: readonly ChatLine[];
   readonly roomCode: string | null;
   readonly pendingAction: boolean;
@@ -80,6 +80,10 @@ export function Board({
   readonly onDismissError: () => void;
   readonly onNewGame: () => void;
 }) {
+  // Derived once here rather than threaded as a second prop alongside `seats` - everything
+  // downstream that only ever wanted a name still gets exactly that.
+  const names = useMemo(() => seats.map((s) => s.name), [seats]);
+
   const [draft, setDraft] = useState<GemColor[]>([]);
   const [selection, setSelection] = useState<Selection>(null);
   const [panelOpen, setPanelOpen] = useState(false);

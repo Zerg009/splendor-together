@@ -78,7 +78,13 @@ export function PlayerRail({
             // Keyed on whether this seat is the active one, so the CSS pulse restarts
             // on each handoff instead of staying stuck in its finished state.
             <div key={`${p.seat}:${p.seat === view.active}`} className={p.seat === view.active ? "turn-pop" : undefined}>
-              <OpponentSeat player={p} name={names[p.seat] ?? `Seat ${p.seat}`} theme={theme} isActive={p.seat === view.active} />
+              <OpponentSeat
+                player={p}
+                name={names[p.seat] ?? `Seat ${p.seat}`}
+                theme={theme}
+                isActive={p.seat === view.active}
+                log={view.log}
+              />
             </div>
           ))}
       </div>

@@ -1,7 +1,7 @@
 import type { ThemePack } from "@splendor/art";
 import { TOKEN_COLORS } from "@splendor/engine";
 import type { RedactedPlayer } from "@splendor/protocol";
-import { CostDisc, GemImage } from "../GemIcon.js";
+import { GemIcon, CostDisc, GemImage } from "../GemIcon.js";
 import { EmptyCell } from "./SeatPieces.js";
 
 /**
@@ -27,7 +27,14 @@ export function GemLedger({
   readonly tableauRef: (node: HTMLElement | null) => void;
 }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
+      {/* Which column is which colour, named once at the top rather than re-reading it off
+          every chip below - the chips themselves carry colour and shape, not a label. */}
+      <div className="grid grid-cols-6 items-center justify-items-center gap-1" aria-hidden="true">
+        {TOKEN_COLORS.map((c) => (
+          <GemIcon key={c} theme={theme} color={c} size={11} />
+        ))}
+      </div>
       <div ref={tableauRef} className="grid grid-cols-6 items-center justify-items-center gap-1">
         {TOKEN_COLORS.map((c) =>
           c === "gold" ? (
