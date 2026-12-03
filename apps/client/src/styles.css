@@ -205,12 +205,18 @@ button {
 }
 
 /*
- * A card is sized from `--card-h` (set on `.tier-stack`, inherited down), with the 7:10 ratio
- * deriving the width. `container-type: size` then lets everything inside scale in `cqh`
- * (100cqh == the card's own height), so text and icons shrink with the card.
+ * A card is sized from `--card-h` (set on `.tier-stack`, inherited down) in the market, with the
+ * 7:10 ratio deriving the width. `container-type: size` then lets everything inside scale in
+ * `cqh` (100cqh == the card's own height), so text and icons shrink with the card.
+ *
+ * The `100%` fallback matters: `.dev-card` is also used for reserved-card slots and their hover
+ * preview, both in the rail rather than the market, where `--card-h` is never defined - without
+ * a fallback, `var()` falls through to `height`'s own initial value (`auto`) there, not to the
+ * `height: 100%` this rule used to be unconditionally, silently collapsing every card outside
+ * the market back to its content height.
  */
 .dev-card {
-  height: var(--card-h);
+  height: var(--card-h, 100%);
   aspect-ratio: 7 / 10;
   flex: 0 0 auto;
   container-type: size;

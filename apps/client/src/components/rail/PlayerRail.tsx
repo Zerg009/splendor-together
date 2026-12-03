@@ -96,6 +96,8 @@ export function PlayerRail({
             name={names[view.seat] ?? `Seat ${view.seat}`}
             theme={theme}
             isActive={view.active === view.seat}
+            targetPoints={view.config.targetPoints}
+            maxTokens={view.config.maxTokens}
             maxReserved={view.config.maxReserved}
             buyableReservedIds={buyableReservedIds}
             selectedReservedId={selectedReservedId}

@@ -1,3 +1,37 @@
+/**
+ * Your own progress toward the game's actual win condition: an arc filling in as `value`
+ * approaches `target`, with the raw number large in the centre since that's what you're
+ * actually tracking turn to turn, and "of 15" small underneath for context.
+ */
+export function ProgressRing({ value, target, size = 56 }: { readonly value: number; readonly target: number; readonly size?: number }) {
+  const stroke = 4;
+  const r = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * r;
+  const pct = target > 0 ? Math.min(1, value / target) : 0;
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(243 231 201 / 0.25)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke="var(--gilt)"
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - pct)}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="ch-numeral text-lg leading-none text-[var(--cream)]">{value}</span>
+        <span className="ch-label text-[7px] leading-none text-[var(--cream)]/60">of {target}</span>
+      </div>
+    </div>
+  );
+}
+
 /** A seat's prestige, the number a game is actually won on - large, with a small-caps label
  *  underneath rather than beside it, so it reads as a figure first and a label second. */
 export function PrestigeNumeral({ points }: { readonly points: number }) {
@@ -34,12 +68,14 @@ export function CardsNobleLine({ cards, nobles }: { readonly cards: number; read
   );
 }
 
-/** A zero in the ledger, per the shape grammar: a dashed outline, never a written "0". */
-export function EmptyCell({ round }: { readonly round: boolean }) {
+/** A zero, per the shape grammar: a dashed outline, never a written "0". Defaults to the
+ *  ledger's small size; the gems-in-hand row asks for a larger one of its own. */
+export function EmptyCell({ round, size = 14 }: { readonly round: boolean; readonly size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className={`block h-[14px] w-[14px] border border-dashed border-[var(--ink)]/30 ${round ? "rounded-full" : "rounded-[3px]"}`}
+      className={`block border border-dashed border-[var(--ink)]/30 ${round ? "rounded-full" : "rounded-[3px]"}`}
+      style={{ width: size, height: size }}
     />
   );
 }
