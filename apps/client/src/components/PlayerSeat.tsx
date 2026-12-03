@@ -90,15 +90,28 @@ function MiniCard({ theme, cardId }: { readonly theme: ThemePack; readonly cardI
   );
 }
 
-function OwnedColumn({ theme, cards }: { readonly theme: ThemePack; readonly cards: readonly Card[] }) {
+function OwnedColumn({
+  theme,
+  cards,
+  onHover,
+}: {
+  readonly theme: ThemePack;
+  readonly cards: readonly Card[];
+  readonly onHover: (cardId: string | null) => void;
+}) {
   const strip = stripForColumn(cards.length);
   return (
     <div className="relative shrink-0" style={{ width: CARD_W, height: columnHeight(cards.length) }}>
       {cards.map((card, i) => (
         <div
           key={card.id}
-          className="absolute left-0 overflow-hidden rounded border border-[var(--ink)]/50 shadow-sm"
-          style={{ top: i * strip, width: CARD_W, height: CARD_H, background: theme.cardFace }}
+          tabIndex={0}
+          onMouseEnter={() => onHover(card.id)}
+          onMouseLeave={() => onHover(null)}
+          onFocus={() => onHover(card.id)}
+          onBlur={() => onHover(null)}
+          className="absolute left-0 overflow-hidden rounded border border-[var(--ink)]/50 shadow-sm transition hover:-translate-y-1 focus:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-[var(--gilt)]"
+          style={{ top: i * strip, width: CARD_W, height: CARD_H, background: theme.cardFace, zIndex: i }}
         >
           <MiniCard theme={theme} cardId={card.id} />
         </div>
@@ -107,9 +120,15 @@ function OwnedColumn({ theme, cards }: { readonly theme: ThemePack; readonly car
   );
 }
 
-/** Your engine, by colour, each colour split into columns of at most seven. */
+/**
+ * Your purchased cards, by colour, each colour split into columns of at most seven. The fan
+ * only ever shows a sliver of most cards, so - same as the reserved stack - hovering or
+ * focusing one shows the whole card at full size; without this, a bought card that isn't the
+ * last one in its column was nearly impossible to actually look at.
+ */
 function OwnedCards({ player, theme }: { readonly player: RedactedPlayer; readonly theme: ThemePack }) {
   const tableauAnchor = useAnchor(anchors.tableau(player.seat));
+  const [preview, setPreview] = useState<string | null>(null);
   const owned = player.purchased.map(cardById);
   const byColour = GEM_COLORS.map((colour) => ({
     colour,
@@ -119,15 +138,28 @@ function OwnedCards({ player, theme }: { readonly player: RedactedPlayer; readon
   })).filter((group) => group.cards.length > 0);
 
   return (
-    <div ref={tableauAnchor} className="owned-columns">
+    <div ref={tableauAnchor} className="relative owned-columns">
       {byColour.length === 0 && <span className="text-[11px] text-[var(--cream)]/50">no cards yet</span>}
       {byColour.map(({ colour, cards }) =>
         splitIntoColumns(cards.length).map((size, i) => {
           const start = splitIntoColumns(cards.length)
             .slice(0, i)
             .reduce((n, s) => n + s, 0);
-          return <OwnedColumn key={`${colour}-${i}`} theme={theme} cards={cards.slice(start, start + size)} />;
+          return (
+            <OwnedColumn
+              key={`${colour}-${i}`}
+              theme={theme}
+              cards={cards.slice(start, start + size)}
+              onHover={setPreview}
+            />
+          );
         }),
+      )}
+
+      {preview !== null && (
+        <div className="reserved-preview pointer-events-none absolute bottom-0 right-full z-30 mr-2">
+          <DevCard card={cardById(preview)} theme={theme} affordance="idle" registerAnchor={false} {...artProp(cardArtUrl(cardById(preview)))} />
+        </div>
       )}
     </div>
   );

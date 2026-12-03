@@ -5,14 +5,86 @@ import { useAnchor } from "../lib/anchors.js";
 import { anchors } from "../lib/flight.js";
 import { GemImage } from "./GemIcon.js";
 
-/** How many shadow chips a pile shows, and how far each sits from the one above it. */
-const STACK_STEP = 3;
+/** How many shadow chips a pile shows, capped so a deep stack doesn't grow forever. */
+const MAX_DEPTH = 3;
 
 function stackDepth(count: number): number {
   if (count <= 0) return 0;
   if (count <= 2) return 1;
   if (count <= 4) return 2;
-  return 3;
+  return MAX_DEPTH;
+}
+
+/**
+ * The offset shadow chips behind the real one. Always laid out inside the chip's own circular
+ * bounds (percentage transforms, not a fixed pixel step), so a near-empty pile and a full one
+ * occupy exactly the same box - what used to grow the pile's own height by its depth threw every
+ * later pile's vertical position off by a few pixels, which is what made the rail look like its
+ * circles didn't line up.
+ */
+function StackShadows({ depth, tone }: { readonly depth: number; readonly tone: string }) {
+  return (
+    <>
+      {Array.from({ length: depth }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className={`absolute inset-0 rounded-full border-2 ${tone}`}
+          style={{ transform: `translateY(${(i + 1) * 7}%)`, zIndex: -i - 1 }}
+        />
+      ))}
+    </>
+  );
+}
+
+/**
+ * One pile's circular body - a poker chip sized from whatever room the rail actually has
+ * (`min(100% of the column's width, 100% of this slot's height)`), the same responsive idea as
+ * a dev-card or noble-tile, rather than a fixed pixel size that reads too small on a roomy board
+ * and would overflow a cramped one.
+ */
+function ChipBody({
+  theme,
+  colour,
+  count,
+  picked,
+  depth,
+  shadowTone,
+}: {
+  readonly theme: ThemePack;
+  readonly colour: TokenColor;
+  readonly count: number;
+  readonly picked: number;
+  readonly depth: number;
+  readonly shadowTone: string;
+}) {
+  return (
+    <>
+      <StackShadows depth={depth} tone={shadowTone} />
+      <div
+        className={`gem-chip relative flex h-full w-full flex-col items-center justify-center gap-[2cqh] rounded-full border-2 bg-[var(--parchment)] transition
+          ${picked > 0 ? "border-[var(--gilt)] ring-2 ring-[var(--gilt)]/70" : "border-[var(--cream-2)]"}`}
+      >
+        <GemImage theme={theme} color={colour} size="48%" />
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={count}
+            initial={{ scale: 1.4, opacity: 0.4 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.2 }}
+            className="gem-chip-count ch-numeral text-[var(--ink)]"
+          >
+            {count}
+          </motion.span>
+        </AnimatePresence>
+        {picked > 0 && (
+          <span className="gem-chip-badge absolute -right-[4%] -top-[4%] flex items-center justify-center rounded-full bg-[var(--gilt)] font-bold text-[var(--ink)]">
+            {picked}
+          </span>
+        )}
+      </div>
+    </>
+  );
 }
 
 /**
@@ -40,47 +112,28 @@ function TokenPile({
   readonly onClick: () => void;
 }) {
   const anchorRef = useAnchor(anchors.bank(colour));
-  const depth = stackDepth(count);
 
   return (
-    <div className="relative" style={{ paddingBottom: depth * STACK_STEP }}>
-      {Array.from({ length: depth }, (_, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-16 rounded-full border-2 border-[var(--cream-2)]/60 bg-[var(--parchment)]/70"
-          style={{ transform: `translateY(${(i + 1) * STACK_STEP}px)`, zIndex: -i - 1 }}
-        />
-      ))}
-      <button
-        ref={anchorRef}
-        type="button"
-        onClick={onClick}
-        disabled={!clickable && picked === 0}
-        aria-label={`${colour}: ${count} available`}
-        className={`relative flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-full border-2 bg-[var(--parchment)] transition
-          ${picked > 0 ? "border-[var(--gilt)] ring-2 ring-[var(--gilt)]/70" : "border-[var(--cream-2)]"}
-          ${clickable ? "hover:scale-105" : ""}
-          disabled:opacity-35`}
-      >
-        <GemImage theme={theme} color={colour} size={38} />
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.span
-            key={count}
-            initial={{ scale: 1.4, opacity: 0.4 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ duration: 0.2 }}
-            className="ch-numeral text-xs text-[var(--ink)]"
-          >
-            {count}
-          </motion.span>
-        </AnimatePresence>
-        {picked > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--gilt)] text-[10px] font-bold text-[var(--ink)]">
-            {picked}
-          </span>
-        )}
-      </button>
+    <div className="gem-slot">
+      <div className="gem-chip-wrap">
+        <button
+          ref={anchorRef}
+          type="button"
+          onClick={onClick}
+          disabled={!clickable && picked === 0}
+          aria-label={`${colour}: ${count} available`}
+          className={`relative block h-full w-full rounded-full transition ${clickable ? "hover:scale-105" : ""} disabled:opacity-35`}
+        >
+          <ChipBody
+            theme={theme}
+            colour={colour}
+            count={count}
+            picked={picked}
+            depth={stackDepth(count)}
+            shadowTone="border-[var(--cream-2)]/60 bg-[var(--parchment)]/70"
+          />
+        </button>
+      </div>
     </div>
   );
 }
@@ -88,25 +141,18 @@ function TokenPile({
 /** Gold is never taken directly - it only arrives with a reserve - so this pile is inert. */
 function GoldPile({ theme, count }: { readonly theme: ThemePack; readonly count: number }) {
   const anchorRef = useAnchor(anchors.bank("gold" satisfies TokenColor));
-  const depth = stackDepth(count);
 
   return (
-    <div className="relative" style={{ paddingBottom: depth * STACK_STEP }}>
-      {Array.from({ length: depth }, (_, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className="absolute inset-x-0 top-0 h-16 rounded-full border-2 border-[var(--cream-2)]/50 bg-[var(--parchment)]/60"
-          style={{ transform: `translateY(${(i + 1) * STACK_STEP}px)`, zIndex: -i - 1 }}
+    <div className="gem-slot">
+      <div className="gem-chip-wrap" ref={anchorRef} title="Gold (joker) - taken only by reserving a card">
+        <ChipBody
+          theme={theme}
+          colour="gold"
+          count={count}
+          picked={0}
+          depth={stackDepth(count)}
+          shadowTone="border-[var(--cream-2)]/50 bg-[var(--parchment)]/60"
         />
-      ))}
-      <div
-        ref={anchorRef}
-        className="flex h-16 w-16 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-[var(--cream-2)]/60 bg-[var(--parchment)]/60"
-        title="Gold (joker) - taken only by reserving a card"
-      >
-        <GemImage theme={theme} color="gold" size={38} />
-        <span className="ch-numeral text-xs text-[var(--ink)]">{count}</span>
       </div>
     </div>
   );
@@ -132,7 +178,7 @@ export function TokenBank({
   readonly onClick: (colour: GemColor) => void;
 }) {
   return (
-    <div className="flex shrink-0 flex-col items-center gap-2 rounded-lg bg-[var(--ink)]/70 px-2 py-3">
+    <div className="flex h-full w-full shrink-0 flex-col items-stretch gap-1.5 rounded-lg bg-[var(--ink)]/70 px-2 py-3">
       {GEM_COLORS.map((c) => (
         <TokenPile
           key={c}

@@ -146,7 +146,7 @@ button {
    * centre depends on its width - so it can be fixed for its own reasons (a stable budget for
    * owned-card columns) without reopening that dependency.
    */
-  grid-template-columns: 6.5rem minmax(0, 1fr) 6.5rem 16rem;
+  grid-template-columns: 7rem minmax(0, 1fr) 8.5rem 16rem;
   align-items: stretch;
   gap: 0.5rem;
 }
@@ -213,6 +213,44 @@ button {
 .card-deck-count {
   font-size: 8cqh;
   line-height: 1;
+}
+
+/* ---------------------------------------------------------------------------
+   The gem bank, its own column to the left of the market.
+   Each pile gets an equal share of the column's height via flex, and the chip itself is sized
+   from whatever room that gives it - `min(100% of the column's width, 100% of the slot's
+   height)` - the same responsive idea `.dev-card` and `.noble-tile` already use, rather than a
+   fixed pixel size that reads too small on a roomy board and would overflow a cramped one.
+   --------------------------------------------------------------------------- */
+
+.gem-slot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.gem-chip-wrap {
+  position: relative;
+  width: min(100%, 100cqh);
+  aspect-ratio: 1;
+}
+
+.gem-chip {
+  container-type: size;
+}
+
+.gem-chip-count {
+  font-size: 30cqh;
+  line-height: 1;
+}
+
+.gem-chip-badge {
+  font-size: 11cqh;
+  width: 34cqh;
+  height: 34cqh;
 }
 
 /* ---------------------------------------------------------------------------
