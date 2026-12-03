@@ -24,15 +24,14 @@ import {
   describeTurn,
   missingGems,
 } from "../lib/turnPrompt.js";
-import { ActionCard, type SelectedCardActions } from "./ActionPrompt.js";
+import type { SelectedCardActions } from "./ActionPrompt.js";
 import { CardBack, DevCard, EmptySlot } from "./DevCard.js";
 import { FlightLayer, useFlights } from "./FlightLayer.js";
 import { DiscardPanel } from "./DiscardPanel.js";
 import { GameOverScreen } from "./GameOverScreen.js";
 import { NobleChoiceModal } from "./NobleChoiceModal.js";
 import { NobleTile, VisitedNobleSlot } from "./NobleTile.js";
-import { PlayerSeat } from "./PlayerSeat.js";
-import { RailHeader } from "./rail/RailHeader.js";
+import { PlayerRail } from "./rail/PlayerRail.js";
 import { SidePanel } from "./SidePanel.js";
 import { TokenBank } from "./TokenBank.js";
 
@@ -364,72 +363,34 @@ export function Board({
           {/* The player rail: every seat, you included, each the same component at a
               different density. Rendering your own seat here - and nowhere else - is what
               keeps every flight anchor claimed exactly once. */}
-          <aside className="board-rail flex min-h-0 flex-col gap-2">
-            <RailHeader
-              roomCode={roomCode}
-              round={view.round + 1}
-              finalRound={view.finalRound}
-              unreadChat={unreadChat}
-              onLeave={() => {
-                if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
-              }}
-              onOpenChat={() => {
-                setSideTab("chat");
-                setPanelOpen(true);
-              }}
-              onOpenMenu={() => setPanelOpen(true)}
-            />
-
-            {/* Opponents only, and only this part scrolls. Your own seat sits outside this
-                scrolling ancestor on purpose: its reserved-card preview pops out to the left
-                via `position: absolute`, and a scrolling ancestor forces that overflow to clip
-                even on the axis that was never set to scroll - the exact bug a comment in the
-                previous layout already names once. There is also always exactly one of you, so
-                nothing about "you" ever needed to be part of a scrollable list. */}
-            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-              {view.players
-                .filter((p) => p.seat !== view.seat)
-                .map((p) => (
-                  // Keyed on whether this seat is the active one, so the CSS pulse restarts
-                  // on each handoff instead of staying stuck in its finished state.
-                  <div
-                    key={`${p.seat}:${p.seat === view.active}`}
-                    className={p.seat === view.active ? "turn-pop" : undefined}
-                  >
-                    <PlayerSeat player={p} name={names[p.seat] ?? `Seat ${p.seat}`} theme={theme} isActive={p.seat === view.active} isMe={false} />
-                  </div>
-                ))}
-            </div>
-
-            {me !== undefined && (
-              <div key={`you:${view.active === view.seat}`} className={view.active === view.seat ? "turn-pop" : undefined}>
-                <PlayerSeat
-                  player={me}
-                  name={names[view.seat] ?? `Seat ${view.seat}`}
-                  theme={theme}
-                  isActive={view.active === view.seat}
-                  isMe
-                  maxReserved={view.config.maxReserved}
-                  buyableReservedIds={buyableReservedIds}
-                  selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
-                  onSelectReserved={(cardId: string) => {
-                    if (canAct) setSelection({ kind: "reserved", cardId });
-                  }}
-                />
-              </div>
-            )}
-
-            <ActionCard
-              theme={theme}
-              prompt={prompt}
-              selected={buildSelectedActions()}
-              draft={draft}
-              onClearDraft={() => setDraft([])}
-              canPass={canAct && legal.canPass}
-              onPass={() => store.submitAction({ type: "pass" })}
-              disabled={pendingAction}
-            />
-          </aside>
+          <PlayerRail
+            view={view}
+            theme={theme}
+            names={names}
+            me={me}
+            roomCode={roomCode}
+            unreadChat={unreadChat}
+            onLeave={() => {
+              if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
+            }}
+            onOpenChat={() => {
+              setSideTab("chat");
+              setPanelOpen(true);
+            }}
+            onOpenMenu={() => setPanelOpen(true)}
+            buyableReservedIds={buyableReservedIds}
+            selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
+            onSelectReserved={(cardId: string) => {
+              if (canAct) setSelection({ kind: "reserved", cardId });
+            }}
+            prompt={prompt}
+            selected={buildSelectedActions()}
+            draft={draft}
+            onClearDraft={() => setDraft([])}
+            canPass={canAct && legal.canPass}
+            onPass={() => store.submitAction({ type: "pass" })}
+            disabled={pendingAction}
+          />
         </div>
 
         <SidePanel
