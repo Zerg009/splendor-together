@@ -1,7 +1,7 @@
 import type { ThemePack } from "@splendor/art";
 import { TOKEN_COLORS, type Card as EngineCard, type GemColor, type TokenCount } from "@splendor/engine";
 import { AnimatePresence, motion } from "motion/react";
-import type { PaymentChoice } from "../lib/payment.js";
+import type { PaymentBreakdown, PaymentChoice } from "../lib/payment.js";
 import type { Shortfall, TurnPrompt } from "../lib/turnPrompt.js";
 import { GemIcon } from "./GemIcon.js";
 
@@ -36,32 +36,31 @@ export function ActionPrompt({ prompt }: { readonly prompt: TurnPrompt }) {
 /**
  * The three tones a turn can be in, named the way the design names them: **smoke** while
  * someone else decides, **candle** while it's genuinely your move, **oxblood** when the game
- * will not advance until you act (a forced discard, a noble to choose). Oxblood gets its own
- * two-part shape - a header bar over a cream body - because "the game is stuck until you do
- * this" is categorically more urgent than "here are your options," and a colour change alone
- * underplays that; smoke and candle are closer in kind, so they stay one plain card apiece.
+ * will not advance until you act (a forced discard, a noble to choose). All three now draw the
+ * same two-part shape - a header bar over a body - rather than only oxblood getting one; the
+ * design puts the headline (and, on your own turn, who it passes to next) on its own strip for
+ * every tone, not only the most urgent one.
  */
-const CARD_TONE: Record<TurnPrompt["tone"], { card: string; heading: string }> = {
-  idle: { card: "border-[var(--cream-2)]/70 bg-[var(--smoke)]", heading: "text-[var(--ink)]/70" },
-  yours: { card: "border-[var(--candle)] bg-[var(--candle)]/25", heading: "text-[var(--ink)]" },
-  urgent: { card: "border-[var(--oxblood)] bg-[var(--parchment)]", heading: "text-[var(--cream)]" },
+const CARD_TONE: Record<TurnPrompt["tone"], { border: string; body: string; bar: string; barText: string }> = {
+  idle: {
+    border: "border-[var(--cream-2)]/70",
+    body: "bg-[var(--smoke)]",
+    bar: "bg-[var(--ink)]/10",
+    barText: "text-[var(--ink)]/70",
+  },
+  yours: {
+    border: "border-[var(--candle)]",
+    body: "bg-[var(--candle)]/25",
+    bar: "bg-[var(--candle)]",
+    barText: "text-[var(--ink)]",
+  },
+  urgent: {
+    border: "border-[var(--oxblood)]",
+    body: "bg-[var(--parchment)]",
+    bar: "bg-[var(--oxblood)]",
+    barText: "text-[var(--cream)]",
+  },
 };
-
-/** Spells out a payment, e.g. "pays ⬟2 ●1 ★1", so there's no doubt what a purchase costs. */
-function PaymentSummary({ theme, payment }: { readonly theme: ThemePack; readonly payment: TokenCount }) {
-  const spent = TOKEN_COLORS.filter((c) => payment[c] > 0);
-  if (spent.length === 0) return <span className="text-xs opacity-80">free</span>;
-  return (
-    <span className="inline-flex items-center gap-1 text-xs">
-      {spent.map((c) => (
-        <span key={c} className="inline-flex items-center gap-0.5">
-          <GemIcon theme={theme} color={c} size={13} />
-          {payment[c]}
-        </span>
-      ))}
-    </span>
-  );
-}
 
 export interface SelectedCardActions {
   readonly card: EngineCard;
@@ -70,6 +69,16 @@ export interface SelectedCardActions {
   /** What's still missing when `payment` is null, so the panel can spell out "need 2 more ruby"
    *  instead of a bare "can't afford" - the same figure the card's own hover badge already uses. */
   readonly shortfall: Shortfall | null;
+  /** Your prestige and your bonus count in this card's own colour, both *before* buying it, so
+   *  the panel can show the delta ("8 → 11", "2 → 3") rather than just the result. */
+  readonly prestigeBefore: number;
+  readonly bonusBefore: number;
+  /** How many gems you're holding right now, for "N of your M gems" - M is this, N is however
+   *  much `payment`/`breakdown` actually spends. */
+  readonly tokensHeld: number;
+  /** The per-colour gem/gold split behind `payment`, for the "1 gold for emerald" line - null
+   *  exactly when `payment` is, since there's nothing to break down for a card you can't buy. */
+  readonly breakdown: PaymentBreakdown | null;
   readonly canReserve: boolean;
   /** Why reserving isn't offered, when it isn't. */
   readonly reserveBlockedReason: string | null;
@@ -113,6 +122,52 @@ function PayWithGoldToggle({
       <button type="button" onClick={() => !usingGold && onToggle()} className={optionClass(usingGold)}>
         gold instead
       </button>
+    </div>
+  );
+}
+
+/**
+ * "YOU PAY · 6 of your 7 gems" with a chip per colour actually spent - a plain gem chip for
+ * whatever came from your own stock, a gilt one annotated "for emerald" wherever gold is
+ * standing in for a colour, whether you deliberately diverted it there or simply didn't hold
+ * enough of the gem to begin with.
+ */
+function PaymentBreakdownView({
+  theme,
+  breakdown,
+  tokensHeld,
+}: {
+  readonly theme: ThemePack;
+  readonly breakdown: PaymentBreakdown;
+  readonly tokensHeld: number;
+}) {
+  const totalPaid = TOKEN_COLORS.reduce((n, c) => n + breakdown.tokens[c], 0);
+  return (
+    <div className="flex flex-col gap-1 rounded bg-black/10 px-2 py-1.5">
+      <div className="flex items-center justify-between text-[10px] text-[var(--ink)]/70">
+        <span className="ch-label">you pay</span>
+        <span>
+          {totalPaid} of your {tokensHeld} gems
+        </span>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {breakdown.perColour.map((part) => (
+          <span key={part.colour} className="inline-flex items-center gap-1">
+            {part.fromGem > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-xs text-[var(--ink)]">
+                <GemIcon theme={theme} color={part.colour} size={13} />
+                {part.fromGem}
+              </span>
+            )}
+            {part.fromGold > 0 && (
+              <span className="inline-flex items-center gap-0.5 rounded bg-[var(--gilt)]/30 px-1 py-0.5 text-xs text-[var(--ink)]">
+                <GemIcon theme={theme} color="gold" size={13} />
+                {part.fromGold} for {part.colour}
+              </span>
+            )}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -164,35 +219,32 @@ export function ActionCard({
   readonly disabled: boolean;
 }) {
   const tone = CARD_TONE[prompt.tone];
-  const urgent = prompt.tone === "urgent";
-
-  const heading = (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.span
-        key={prompt.headline}
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 4 }}
-        transition={{ duration: 0.15 }}
-        className={`ch-label text-sm ${tone.heading}`}
-      >
-        {prompt.headline}
-      </motion.span>
-    </AnimatePresence>
-  );
 
   const bodyKey = selected !== null ? `selected:${selected.card.id}` : draft.length > 0 ? "draft" : "idle";
+  // The "Or:" footer in the selected-card body reuses the same legal-action phrasing the idle
+  // body shows, minus "buy a card" - you're already looking at buying one, so repeating that
+  // here would just be noise.
+  const orOptions = prompt.options.filter((o) => !o.startsWith("buy"));
 
   return (
-    <div className={`action-card ch-body flex flex-col overflow-hidden rounded-lg border-2 shadow-lg ${tone.card}`}>
-      {/* Oxblood's header bar carries the heading on its own strip; the other two tones put
-          the heading straight in the card's own padding - there is no second surface to put
-          a bar on without inventing one. */}
-      {urgent ? (
-        <div className="bg-[var(--oxblood)] px-3 py-1.5">{heading}</div>
-      ) : (
-        <div className="px-3 pt-2">{heading}</div>
-      )}
+    <div className={`action-card ch-body flex flex-col overflow-hidden rounded-lg border-2 shadow-lg ${tone.border} ${tone.body}`}>
+      <div className={`flex items-center justify-between gap-2 px-3 py-1.5 ${tone.bar}`}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={prompt.headline}
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 4 }}
+            transition={{ duration: 0.15 }}
+            className={`ch-label text-sm ${tone.barText}`}
+          >
+            {prompt.headline}
+          </motion.span>
+        </AnimatePresence>
+        {prompt.passesTo !== undefined && (
+          <span className={`shrink-0 text-[10px] ${tone.barText} opacity-80`}>one action, then it passes to {prompt.passesTo}</span>
+        )}
+      </div>
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
@@ -205,15 +257,26 @@ export function ActionCard({
         >
           {selected !== null ? (
             <>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
-                <GemIcon theme={theme} color={selected.card.bonus} size={14} />
-                Tier {selected.card.tier}
-                {selected.card.points > 0 && <span className="opacity-70">{selected.card.points} pt</span>}
+              <span className="ch-heading text-sm text-[var(--ink)]">
+                {selected.payment !== null ? "Buy" : "Select"} this Tier {theme.tiers[selected.card.tier].label} card
               </span>
+
+              <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink)]/80">
+                {selected.card.points > 0 && (
+                  <span>
+                    +{selected.card.points} prestige ({selected.prestigeBefore} → {selected.prestigeBefore + selected.card.points})
+                  </span>
+                )}
+                {selected.card.points > 0 && <span aria-hidden="true">·</span>}
+                <span className="inline-flex items-center gap-1">
+                  <GemIcon theme={theme} color={selected.card.bonus} size={11} />
+                  {selected.card.bonus} bonus {selected.bonusBefore} → {selected.bonusBefore + 1}
+                </span>
+              </div>
 
               {/*
                 Gold-vs-gem, one toggle per colour that genuinely offers a choice. Shown above the
-                Buy button rather than inside it, since it is information about the payment Buy is
+                breakdown rather than inside it, since it is information about the payment Buy is
                 about to make, not a second control competing with it - toggling one changes what
                 Buy will do, it never submits anything by itself.
               */}
@@ -231,6 +294,10 @@ export function ActionCard({
                 </div>
               )}
 
+              {selected.payment !== null && selected.breakdown !== null && (
+                <PaymentBreakdownView theme={theme} breakdown={selected.breakdown} tokensHeld={selected.tokensHeld} />
+              )}
+
               {selected.payment !== null ? (
                 <button
                   type="button"
@@ -238,7 +305,7 @@ export function ActionCard({
                   onClick={selected.onBuy}
                   className="flex w-full items-center justify-center gap-1.5 rounded bg-[var(--gilt)] px-3 py-1.5 text-xs font-bold text-[var(--ink)] hover:brightness-105 disabled:opacity-50"
                 >
-                  Buy <PaymentSummary theme={theme} payment={selected.payment} />
+                  ✓ Buy
                 </button>
               ) : (
                 <div className="flex w-full flex-col items-center gap-0.5 rounded bg-black/10 px-2 py-1.5 text-center text-xs text-[var(--ink)]/70">
@@ -271,6 +338,12 @@ export function ActionCard({
               >
                 Cancel
               </button>
+
+              {orOptions.length > 0 && (
+                <p className="border-t border-[var(--cream-2)]/60 pt-1.5 text-[10px] leading-snug text-[var(--ink)]/60">
+                  <span className="ch-label">or:</span> {orOptions.join(" · ")}
+                </p>
+              )}
             </>
           ) : draft.length > 0 ? (
             <>

@@ -53,6 +53,9 @@ export interface TurnPrompt {
   readonly options: readonly string[];
   /** Explains a *missing* option, e.g. why nothing can be bought. */
   readonly hint?: string;
+  /** Who the turn passes to next, shown only alongside "Your turn" - naming who's waiting is
+   *  not useful in any of the other tones. */
+  readonly passesTo?: string;
   readonly tone: PromptTone;
 }
 
@@ -64,6 +67,7 @@ export interface TurnContext {
   readonly legalActions: LegalActions;
   readonly reservedCount: number;
   readonly maxReserved: number;
+  readonly playerCount: number;
 }
 
 /**
@@ -111,18 +115,36 @@ export function describeTurn(ctx: TurnContext, names: readonly string[]): TurnPr
 
   const takeSize = legal.takeDifferent[0]?.length ?? 0;
   if (takeSize > 0) {
-    options.push(takeSize === 1 ? "take 1 gem" : `take ${takeSize} different gems`);
+    const base = takeSize === 1 ? "take 1 gem" : `take ${takeSize} different gems`;
+    // Only worth naming which colours are out when the full three-different take is still on
+    // the table - a short take (one or two colours) already says "the bank is thin" on its own,
+    // so spelling out every other missing colour on top of that would just be noise.
+    const missing = takeSize === 3 ? GEM_COLORS.filter((c) => !legal.takeDifferent.some((combo) => combo.includes(c))) : [];
+    const note = missing.length > 0 ? ` (${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} out)` : "";
+    options.push(base + note);
   }
   if (legal.takeTwo.length > 0) options.push("take 2 of one colour");
-  if (legal.reserve.length > 0) options.push("reserve a card");
+  if (legal.reserve.length > 0) {
+    const free = ctx.maxReserved - ctx.reservedCount;
+    options.push(`reserve any card or deck — ${free} slot${free === 1 ? "" : "s"} free`);
+  }
   if (legal.canPass) options.push("pass");
 
   return {
     headline: "Your turn",
     options,
     ...hintFor(ctx),
+    ...passesToFor(ctx, names),
     tone: "yours",
   };
+}
+
+/** Who the turn passes to once this one ends - "one action, then it passes to Carlo." Only
+ *  worth naming with more than one other seat in the game to pass to. */
+function passesToFor(ctx: TurnContext, names: readonly string[]): { passesTo?: string } {
+  if (ctx.playerCount <= 1) return {};
+  const next = (ctx.active + 1) % ctx.playerCount;
+  return { passesTo: names[next] ?? `Seat ${next}` };
 }
 
 /** A single explanation for the most useful missing option, or nothing to say. */

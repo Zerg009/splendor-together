@@ -38,11 +38,28 @@ export function paymentChoices(card: Card, player: RedactedPlayer): readonly Pay
   );
 }
 
+/** One colour's share of a payment, split by what actually paid for it - the figure the action
+ *  panel's "1 gold for emerald" annotation reads straight off `fromGold`. */
+export interface PaymentPart {
+  readonly colour: GemColor;
+  readonly fromGem: number;
+  readonly fromGold: number;
+}
+
+export interface PaymentBreakdown {
+  readonly tokens: TokenCount;
+  /** One entry per costed colour, in `GEM_COLORS` order. `fromGold > 0` means gold is standing
+   *  in for that colour, whether because it was deliberately diverted or because the player
+   *  simply didn't hold enough of the gem - either way, it's gold the panel should name. */
+  readonly perColour: readonly PaymentPart[];
+}
+
 /**
  * Builds the exact payment for a card given which choosable colours the player has opted to
- * pay with gold instead of their own gem. Colours not in `payWithGold` - including every
- * colour that was never a choice to begin with - pay gems first and gold only for the
- * shortfall, exactly like `cheapestPayment`.
+ * pay with gold instead of their own gem, and keeps the per-colour gem/gold split that produced
+ * it - `composePayment` is this with only the final totals kept, for callers that never needed
+ * the breakdown. Colours not in `payWithGold` - including every colour that was never a choice
+ * to begin with - pay gems first and gold only for the shortfall, exactly like `cheapestPayment`.
  *
  * Returns null if gold can't actually cover every colour asked of it - deliberately, not a
  * graceful fallback to the gem instead. `paymentChoices` only screens one colour at a time
@@ -51,24 +68,36 @@ export function paymentChoices(card: Card, player: RedactedPlayer): readonly Pay
  * combination as a whole, so the action bar runs it on every toggle and only commits a change
  * that comes back non-null - a toggle that would return null simply doesn't take effect.
  */
-export function composePayment(
+export function describePayment(
   card: Card,
   player: RedactedPlayer,
   payWithGold: ReadonlySet<GemColor>,
-): TokenCount | null {
+): PaymentBreakdown | null {
   const need = effectiveCost(card, player.bonuses);
-  const payment: TokenCount = { diamond: 0, sapphire: 0, emerald: 0, ruby: 0, onyx: 0, gold: 0 };
+  const tokens: TokenCount = { diamond: 0, sapphire: 0, emerald: 0, ruby: 0, onyx: 0, gold: 0 };
+  const perColour: PaymentPart[] = [];
   let goldNeeded = 0;
 
   for (const colour of GEM_COLORS) {
     if (need[colour] <= 0) continue;
     const diverted = payWithGold.has(colour) && player.tokens[colour] >= need[colour];
     const fromGem = diverted ? 0 : Math.min(need[colour], player.tokens[colour]);
-    payment[colour] = fromGem;
-    goldNeeded += need[colour] - fromGem;
+    const fromGold = need[colour] - fromGem;
+    tokens[colour] = fromGem;
+    goldNeeded += fromGold;
+    perColour.push({ colour, fromGem, fromGold });
   }
 
   if (goldNeeded > player.tokens.gold) return null;
-  payment.gold = goldNeeded;
-  return payment;
+  tokens.gold = goldNeeded;
+  return { tokens, perColour };
+}
+
+/** The totals alone, for callers that only ever needed what to submit, not how it broke down. */
+export function composePayment(
+  card: Card,
+  player: RedactedPlayer,
+  payWithGold: ReadonlySet<GemColor>,
+): TokenCount | null {
+  return describePayment(card, player, payWithGold)?.tokens ?? null;
 }

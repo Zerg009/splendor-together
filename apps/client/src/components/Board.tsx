@@ -7,6 +7,7 @@ import {
   type TokenCount,
   cardById,
   nobleById,
+  totalTokens,
 } from "@splendor/engine";
 import type { PlayerView, SeatInfo } from "@splendor/protocol";
 import { AnimatePresence } from "motion/react";
@@ -14,7 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
 import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
-import { composePayment, paymentChoices } from "../lib/payment.js";
+import { composePayment, describePayment, paymentChoices } from "../lib/payment.js";
 import type { ChatLine, GameStore } from "../lib/store.js";
 import {
   type CardAffordance,
@@ -184,10 +185,15 @@ export function Board({
     if (selection.kind === "deck") {
       const tierCard = view.rows[selection.tier].visible.find((id): id is string => id !== null);
       if (tierCard === undefined) return null;
+      const tierCardFace = cardById(tierCard);
       return {
-        card: cardById(tierCard),
+        card: tierCardFace,
         payment: null,
         shortfall: null,
+        prestigeBefore: me?.points ?? 0,
+        bonusBefore: me?.bonuses[tierCardFace.bonus] ?? 0,
+        tokensHeld: me !== undefined ? totalTokens(me.tokens) : 0,
+        breakdown: null,
         canReserve: reservableDeck(selection.tier),
         reserveBlockedReason: reserveFull ? `Reserve full (${view.config.maxReserved})` : null,
         onBuy: () => undefined,
@@ -216,6 +222,10 @@ export function Board({
       card,
       payment,
       shortfall: payment === null && me !== undefined ? missingGems(card, me) : null,
+      prestigeBefore: me?.points ?? 0,
+      bonusBefore: me?.bonuses[card.bonus] ?? 0,
+      tokensHeld: me !== undefined ? totalTokens(me.tokens) : 0,
+      breakdown: payment !== null && me !== undefined ? describePayment(card, me, payWithGold) : null,
       canReserve: canReserveThis,
       reserveBlockedReason:
         selection.kind === "reserved" ? null : reserveFull ? `Reserve full (${view.config.maxReserved})` : null,
@@ -253,6 +263,7 @@ export function Board({
       legalActions: legal,
       reservedCount: me?.reserved.length ?? 0,
       maxReserved: view.config.maxReserved,
+      playerCount: view.config.playerCount,
     } satisfies TurnContext,
     names,
   );

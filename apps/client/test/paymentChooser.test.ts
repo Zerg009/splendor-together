@@ -1,7 +1,7 @@
 import { GEM_COLORS, type Card, type TokenCount, cardById } from "@splendor/engine";
 import type { RedactedPlayer } from "@splendor/protocol";
 import { describe, expect, it } from "vitest";
-import { composePayment, paymentChoices } from "../src/lib/payment.js";
+import { composePayment, describePayment, paymentChoices } from "../src/lib/payment.js";
 
 /**
  * `legal.ts`'s own doc comment on `PurchaseOption.payment` invites this: "Spends as little
@@ -126,5 +126,32 @@ describe("composePayment", () => {
 
   it("returns null only when gold genuinely cannot cover what was asked of it", () => {
     expect(composePayment(CARD, player(), new Set())).toBeNull();
+  });
+});
+
+describe("describePayment", () => {
+  it("names every costed colour as entirely from the gem when nothing is diverted", () => {
+    const stocked = stockedFor(CARD, 5);
+    const breakdown = describePayment(CARD, stocked, new Set());
+    expect(breakdown).not.toBeNull();
+    for (const part of breakdown?.perColour ?? []) {
+      expect(part.fromGem).toBe(CARD.cost[part.colour]);
+      expect(part.fromGold).toBe(0);
+    }
+  });
+
+  it("names the diverted colour as entirely from gold, for the panel's 'N gold for X' line", () => {
+    const divert = nonzero[0];
+    if (divert === undefined) throw new Error("fixture card has no cost");
+    const stocked = stockedFor(CARD, CARD.cost[divert]);
+    const breakdown = describePayment(CARD, stocked, new Set([divert]));
+    const part = breakdown?.perColour.find((p) => p.colour === divert);
+    expect(part).toEqual({ colour: divert, fromGem: 0, fromGold: CARD.cost[divert] });
+  });
+
+  it("is what composePayment's totals are built from", () => {
+    const stocked = stockedFor(CARD, 5);
+    const breakdown = describePayment(CARD, stocked, new Set());
+    expect(composePayment(CARD, stocked, new Set())).toEqual(breakdown?.tokens);
   });
 });

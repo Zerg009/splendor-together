@@ -36,6 +36,7 @@ function ctx(overrides: Partial<TurnContext> = {}): TurnContext {
     legalActions: NO_ACTIONS,
     reservedCount: 0,
     maxReserved: 3,
+    playerCount: 2,
     ...overrides,
   };
 }
@@ -104,7 +105,12 @@ describe("describeTurn", () => {
     );
     expect(prompt.headline).toBe("Your turn");
     expect(prompt.tone).toBe("yours");
-    expect(prompt.options).toEqual(["buy a card", "take 3 different gems", "take 2 of one colour", "reserve a card"]);
+    expect(prompt.options).toEqual([
+      "buy a card",
+      "take 3 different gems (ruby, onyx are out)",
+      "take 2 of one colour",
+      "reserve any card or deck — 3 slots free",
+    ]);
     expect(prompt.hint).toBeUndefined();
   });
 
@@ -176,6 +182,16 @@ describe("describeTurn", () => {
   it("handles a short take when the bank has run low", () => {
     const prompt = describeTurn(ctx({ legalActions: { ...NO_ACTIONS, takeDifferent: [["ruby"]] } }), NAMES);
     expect(prompt.options).toContain("take 1 gem");
+  });
+
+  it("names who the turn passes to next, wrapping around the seat order", () => {
+    expect(describeTurn(ctx({ seat: 0, active: 0, playerCount: 3 }), ["Alice", "Bob", "Carol"]).passesTo).toBe("Bob");
+    expect(describeTurn(ctx({ seat: 2, active: 2, playerCount: 3 }), ["Alice", "Bob", "Carol"]).passesTo).toBe("Alice");
+  });
+
+  it("never names who's next outside your own turn", () => {
+    expect(describeTurn(ctx({ seat: 0, active: 1 }), NAMES).passesTo).toBeUndefined();
+    expect(describeTurn(ctx({ phase: "discarding", legalActions: { ...NO_ACTIONS, mustDiscard: 1 } }), NAMES).passesTo).toBeUndefined();
   });
 });
 
