@@ -24,7 +24,7 @@ import {
   describeTurn,
   missingGems,
 } from "../lib/turnPrompt.js";
-import { ActionBar, ActionCard, type SelectedCardActions } from "./ActionPrompt.js";
+import { ActionCard, type SelectedCardActions } from "./ActionPrompt.js";
 import { CardBack, DevCard, EmptySlot } from "./DevCard.js";
 import { FlightLayer, useFlights } from "./FlightLayer.js";
 import { DiscardPanel } from "./DiscardPanel.js";
@@ -183,6 +183,7 @@ export function Board({
       return {
         card: cardById(tierCard),
         payment: null,
+        shortfall: null,
         canReserve: reservableDeck(selection.tier),
         reserveBlockedReason: reserveFull ? `Reserve full (${view.config.maxReserved})` : null,
         onBuy: () => undefined,
@@ -210,6 +211,7 @@ export function Board({
     return {
       card,
       payment,
+      shortfall: payment === null && me !== undefined ? missingGems(card, me) : null,
       canReserve: canReserveThis,
       reserveBlockedReason:
         selection.kind === "reserved" ? null : reserveFull ? `Reserve full (${view.config.maxReserved})` : null,
@@ -438,21 +440,17 @@ export function Board({
               </div>
             )}
 
-            <ActionCard prompt={prompt} />
+            <ActionCard
+              theme={theme}
+              prompt={prompt}
+              selected={buildSelectedActions()}
+              draft={draft}
+              onClearDraft={() => setDraft([])}
+              canPass={canAct && legal.canPass}
+              onPass={() => store.submitAction({ type: "pass" })}
+              disabled={pendingAction}
+            />
           </aside>
-        </div>
-
-        {/* ---------------------------------------------------------- action bar */}
-        <div className="mt-2 shrink-0">
-          <ActionBar
-            theme={theme}
-            selected={buildSelectedActions()}
-            draft={draft}
-            onClearDraft={() => setDraft([])}
-            canPass={canAct && legal.canPass}
-            onPass={() => store.submitAction({ type: "pass" })}
-            disabled={pendingAction}
-          />
         </div>
 
         <SidePanel
