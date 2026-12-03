@@ -91,3 +91,22 @@ export function NobleTile({
     </Wrapper>
   );
 }
+
+/**
+ * A claimed noble's slot: it stays in the column rather than closing up, so the row never
+ * silently shrinks - it just says who already earned it. No portrait, no requirement, no
+ * prestige number: which specific noble it was stops mattering the moment it's someone's.
+ */
+export function VisitedNobleSlot({ name }: { readonly name: string }) {
+  return (
+    <div
+      className="noble-tile relative flex shrink-0 flex-col items-center justify-center gap-[6cqh] rounded-md border-2 border-dashed border-[var(--cream-2)]/60 bg-black/10 text-center"
+      title={`Visited: ${name}`}
+    >
+      <span aria-hidden="true" className="text-[22cqh] leading-none text-[var(--cream-2)]/70">
+        ♛
+      </span>
+      <span className="ch-label px-[6cqh] text-[11cqh] leading-tight text-[var(--cream-2)]/70">visited {name}</span>
+    </div>
+  );
+}

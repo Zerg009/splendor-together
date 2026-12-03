@@ -30,7 +30,7 @@ import { FlightLayer, useFlights } from "./FlightLayer.js";
 import { DiscardPanel } from "./DiscardPanel.js";
 import { GameOverScreen } from "./GameOverScreen.js";
 import { NobleChoiceModal } from "./NobleChoiceModal.js";
-import { NobleTile } from "./NobleTile.js";
+import { NobleTile, VisitedNobleSlot } from "./NobleTile.js";
 import { PlayerSeat } from "./PlayerSeat.js";
 import { SidePanel } from "./SidePanel.js";
 import { TokenBank } from "./TokenBank.js";
@@ -272,6 +272,15 @@ export function Board({
     );
   });
 
+  // A claimed noble never returns to the board, so every one still visible in a player's own
+  // `nobles` list is one the column's slot for it should keep, rather than close up - it just
+  // stops being a noble to earn and starts being a record of who already did.
+  const visitedNobleSlots = view.players.flatMap((p) =>
+    p.nobles.map((nobleId) => (
+      <VisitedNobleSlot key={`visited-${nobleId}`} name={names[p.seat] ?? `Seat ${p.seat}`} />
+    )),
+  );
+
   // Where everything on the board currently is, and what is currently flying between those
   // places. One registry per mounted board, so leaving and rejoining starts clean.
   const registry = useMemo(() => new AnchorRegistry(), []);
@@ -395,6 +404,7 @@ export function Board({
               strip - matching the design, and leaving the market's own row heights alone. */}
           <aside className="board-nobles flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
             {nobleTiles}
+            {visitedNobleSlots}
           </aside>
 
           {/* The player rail: every seat, you included, each the same component at a
