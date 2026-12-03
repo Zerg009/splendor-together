@@ -63,6 +63,7 @@ export function Board({
   store,
   names,
   chat,
+  roomCode,
   pendingAction,
   errorMessage,
   onDismissError,
@@ -73,6 +74,7 @@ export function Board({
   readonly store: GameStore;
   readonly names: readonly string[];
   readonly chat: readonly ChatLine[];
+  readonly roomCode: string | null;
   readonly pendingAction: boolean;
   readonly errorMessage: string | null;
   readonly onDismissError: () => void;
@@ -81,7 +83,15 @@ export function Board({
   const [draft, setDraft] = useState<GemColor[]>([]);
   const [selection, setSelection] = useState<Selection>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [sideTab, setSideTab] = useState<"log" | "chat">("log");
+  const [seenChatCount, setSeenChatCount] = useState(0);
+  const unreadChat = Math.max(0, chat.length - seenChatCount);
   const [payWithGold, setPayWithGold] = useState<ReadonlySet<GemColor>>(new Set());
+
+  // Clears the badge the moment the chat tab is actually open to be read, not merely opened.
+  useEffect(() => {
+    if (panelOpen && sideTab === "chat") setSeenChatCount(chat.length);
+  }, [panelOpen, sideTab, chat.length]);
 
   const legal = view.legalActions;
   const isMyTurn = view.active === view.seat;
@@ -295,12 +305,33 @@ export function Board({
           >
             &larr; Leave
           </button>
+          {roomCode !== null && (
+            <span className="ch-label shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70">
+              Room {roomCode}
+            </span>
+          )}
           <span className="shrink-0 text-xs text-white/60">
             Round {view.round + 1}
             {view.finalRound ? " · final round" : ""}
           </span>
 
           <div className="min-w-0 flex-1" />
+
+          <button
+            onClick={() => {
+              setSideTab("chat");
+              setPanelOpen(true);
+            }}
+            aria-label="Open chat"
+            className="relative shrink-0 rounded px-2 py-1 text-lg leading-none text-white/60 hover:bg-white/10 hover:text-white"
+          >
+            &#128172;
+            {unreadChat > 0 && (
+              <span className="ch-numeral absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--gilt)] px-1 text-[10px] text-[var(--ink)]">
+                {unreadChat}
+              </span>
+            )}
+          </button>
 
           <button
             onClick={() => setPanelOpen(true)}
@@ -427,6 +458,8 @@ export function Board({
         <SidePanel
           open={panelOpen}
           onClose={() => setPanelOpen(false)}
+          tab={sideTab}
+          onTabChange={setSideTab}
           log={view.log}
           names={names}
           chat={chat}

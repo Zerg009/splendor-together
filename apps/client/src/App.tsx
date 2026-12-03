@@ -69,6 +69,7 @@ export default function App() {
         store={store}
         names={names}
         chat={state.chat}
+        roomCode={state.roomCode}
         pendingAction={state.pendingAction}
         errorMessage={state.lastError?.message ?? null}
         onDismissError={() => store.dismissError()}
