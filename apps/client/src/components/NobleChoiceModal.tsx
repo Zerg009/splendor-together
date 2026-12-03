@@ -33,7 +33,7 @@ export function NobleChoiceModal({
           Choose a noble
         </div>
 
-        <div className="ch-body bg-[var(--parchment)] p-4">
+        <div className="ch-body parchment-surface p-4">
           <h2 className="ch-heading mb-1 text-xl text-[var(--ink)]">{headline}</h2>
           <p className="mb-4 text-sm text-[var(--ink)]/70">
             Only one may visit per turn. The other{nobleIds.length > 2 ? "s stay" : " stays"} on the table for anyone

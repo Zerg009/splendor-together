@@ -71,7 +71,13 @@ export function PlayerRail({
           even on the axis that was never set to scroll - the exact bug a comment in the
           previous layout already names once. There is also always exactly one of you, so
           nothing about "you" ever needed to be part of a scrollable list. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+      {/*
+        `flex-initial` (grow:0, shrink:1), not `flex-1`: this list should take exactly the
+        height its own cards need, not claim the rail's whole remaining space and leave your
+        own seat squeezed to its minimum with a blank gap below the last opponent. It still
+        shrinks (and scrolls) rather than overflowing the rail when there genuinely isn't room.
+      */}
+      <div className="flex min-h-0 flex-initial flex-col gap-2 overflow-y-auto">
         {view.players
           .filter((p) => p.seat !== view.seat)
           .map((p) => (
@@ -90,7 +96,10 @@ export function PlayerRail({
       </div>
 
       {me !== undefined && (
-        <div key={`you:${view.active === view.seat}`} className={view.active === view.seat ? "turn-pop" : undefined}>
+        <div
+          key={`you:${view.active === view.seat}`}
+          className={`grow shrink-0 ${view.active === view.seat ? "turn-pop" : ""}`}
+        >
           <YourSeat
             player={me}
             name={names[view.seat] ?? `Seat ${view.seat}`}

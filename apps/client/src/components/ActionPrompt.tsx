@@ -41,22 +41,26 @@ export function ActionPrompt({ prompt }: { readonly prompt: TurnPrompt }) {
  * design puts the headline (and, on your own turn, who it passes to next) on its own strip for
  * every tone, not only the most urgent one.
  */
-const CARD_TONE: Record<TurnPrompt["tone"], { border: string; body: string; bar: string; barText: string }> = {
+/**
+ * All three tones share the same opaque parchment body (`.parchment-surface`, applied on the
+ * card root) - only the border and header bar change colour. `yours` used to tint the body
+ * itself with `bg-[var(--candle)]/25`, a translucent fill that read as "no background at all"
+ * once it sat over the rail's own dark leather rather than a light page behind it; every tone
+ * draws on the same solid paper now.
+ */
+const CARD_TONE: Record<TurnPrompt["tone"], { border: string; bar: string; barText: string }> = {
   idle: {
     border: "border-[var(--cream-2)]/70",
-    body: "bg-[var(--smoke)]",
     bar: "bg-[var(--ink)]/10",
     barText: "text-[var(--ink)]/70",
   },
   yours: {
     border: "border-[var(--candle)]",
-    body: "bg-[var(--candle)]/25",
     bar: "bg-[var(--candle)]",
     barText: "text-[var(--ink)]",
   },
   urgent: {
     border: "border-[var(--oxblood)]",
-    body: "bg-[var(--parchment)]",
     bar: "bg-[var(--oxblood)]",
     barText: "text-[var(--cream)]",
   },
@@ -227,7 +231,7 @@ export function ActionCard({
   const orOptions = prompt.options.filter((o) => !o.startsWith("buy"));
 
   return (
-    <div className={`action-card ch-body flex flex-col overflow-hidden rounded-lg border-2 shadow-lg ${tone.border} ${tone.body}`}>
+    <div className={`action-card parchment-surface ch-body flex flex-col overflow-hidden rounded-lg border-2 shadow-lg ${tone.border}`}>
       <div className={`flex items-center justify-between gap-2 px-3 py-1.5 ${tone.bar}`}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.span

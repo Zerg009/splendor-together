@@ -26,7 +26,7 @@ export function GameOverScreen({
         initial={{ opacity: 0, scale: 0.9, y: 16 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.3, delay: 0.1 }}
-        className="ch-body w-full max-w-md rounded-xl border-2 border-[var(--cream-2)] bg-[var(--parchment)] p-6 text-center shadow-2xl"
+        className="ch-body parchment-surface w-full max-w-md rounded-xl border-2 border-[var(--cream-2)] p-6 text-center shadow-2xl"
       >
         <div aria-hidden="true" className="mb-2 text-3xl text-[var(--gilt)]">
           ⛨

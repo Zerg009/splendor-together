@@ -14,14 +14,64 @@ export type { CardAffordance };
  * for exactly that, so every afford-signal on a card runs through it rather than a separate
  * green. Selected adds ink on top of the gilt (a double rim) and a candle glow, since
  * selecting a card is also what puts you on your own turn's action.
+ *
+ * Ring alone used to carry every state, and a 2px ring at 45% opacity next to one at full
+ * opacity reads as "roughly the same card" from across the table - the design instead puts the
+ * afford-signal on a seal badge (see `Seal` below) and reserves the rim/glow/lift for "buyable
+ * now", so "affordable, not your turn" can stay visually quiet on purpose.
  */
 function ringFor(affordance: CardAffordance, selected: boolean): string {
   if (selected) {
-    return "ring-4 ring-[var(--gilt)] shadow-xl shadow-[var(--candle)]/40 outline outline-2 outline-offset-[-6px] outline-[var(--ink)]/70";
+    return "ring-4 ring-[var(--gilt)] shadow-xl shadow-[var(--candle)]/50 outline outline-2 outline-offset-[-6px] outline-[var(--ink)]/70 -translate-y-2";
   }
-  if (affordance === "buyable") return "ring-2 ring-[var(--gilt)] shadow-lg shadow-[var(--candle)]/45";
-  if (affordance === "affordable") return "ring-2 ring-[var(--gilt)]/45";
+  if (affordance === "buyable") return "ring-2 ring-[var(--gilt)] shadow-lg shadow-[var(--candle)]/45 -translate-y-[3px]";
   return "";
+}
+
+/**
+ * The corner mark the design calls a seal: solid gilt with a dark check when the card is
+ * buyable this instant, a hollow gilt ring with a gilt check when you could afford it but it
+ * isn't your move - "you can plan ahead without the board competing for attention," per the
+ * design's own note. Drawn nowhere else, so a glance at this one corner answers "can I buy it."
+ */
+function Seal({ affordance }: { readonly affordance: CardAffordance }) {
+  if (affordance === "buyable") {
+    return (
+      <span className="flex aspect-square w-[15cqh] items-center justify-center rounded-full bg-[var(--gilt)] text-[var(--ink)] shadow">
+        <span className="text-[9cqh] leading-none">✓</span>
+      </span>
+    );
+  }
+  if (affordance === "affordable") {
+    return (
+      <span className="flex aspect-square w-[15cqh] items-center justify-center rounded-full border-2 border-[var(--gilt)] bg-black/20 text-[var(--gilt)]">
+        <span className="text-[9cqh] leading-none">✓</span>
+      </span>
+    );
+  }
+  return null;
+}
+
+/**
+ * "Still need" replaces the seal once a card is out of reach *and* that's worth saying (the
+ * same `dimmed` condition the painting itself desaturates for) - the one other corner badge a
+ * card ever shows, so it and the seal never compete for the same spot.
+ */
+function StillNeed({ theme, shortfall }: { readonly theme: ThemePack; readonly shortfall: Shortfall }) {
+  const colours = GEM_COLORS.filter((c) => (shortfall.byColor[c] ?? 0) > 0);
+  return (
+    <span className="flex flex-col items-center gap-[1cqh] rounded bg-[var(--ink)]/90 px-[4cqh] py-[2cqh] text-[var(--cream)] shadow">
+      <span className="ch-label text-[6cqh] leading-none opacity-80">still need</span>
+      <span className="flex items-center gap-[2cqh]">
+        {colours.map((c) => (
+          <span key={c} className="flex items-center gap-[1cqh] text-[8cqh] leading-none">
+            <GemIcon theme={theme} color={c} size="1em" />
+            {shortfall.byColor[c]}
+          </span>
+        ))}
+      </span>
+    </span>
+  );
 }
 
 export function DevCard({
@@ -76,7 +126,7 @@ export function DevCard({
       animate={{ rotateY: 0, opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.88, transition: { duration: 0.14 } }}
       transition={{ duration: 0.34, ease: "easeOut" }}
-      className={`dev-card group relative ${interactive ? "cursor-pointer" : ""}`}
+      className={`dev-card relative ${interactive ? "cursor-pointer" : ""}`}
     >
       <button
         type="button"
@@ -87,7 +137,7 @@ export function DevCard({
           ${ringFor(affordance, selected)}
           ${
             interactive
-              ? "hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--gilt)]"
+              ? "hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cream)]"
               : "cursor-default"
           }`}
         style={{ background: theme.cardFace, borderColor: frame.border }}
@@ -137,23 +187,17 @@ export function DevCard({
             <CostDisc key={c} theme={theme} color={c} count={card.cost[c]} className="text-[1em]" />
           ))}
         </div>
-      </button>
 
-      {shortfall !== null && (
-        <div
-          className={`pointer-events-none absolute inset-x-0 bottom-[14%] mx-auto w-fit rounded bg-stone-900/85 px-1.5 py-0.5
-            text-[10px] font-semibold text-white transition-opacity
-            ${selected ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
-        >
-          need{" "}
-          {GEM_COLORS.filter((c) => (shortfall.byColor[c] ?? 0) > 0).map((c) => (
-            <span key={c} className="ml-0.5 inline-flex items-center gap-0.5">
-              <GemIcon theme={theme} color={c} size={10} />
-              {shortfall.byColor[c]}
-            </span>
-          ))}
+        {/* The corner mark: seal or "still need", never both - see `Seal`/`StillNeed` above.
+            Bottom right, opposite the costs, so neither ever has to share its corner. */}
+        <div className="absolute bottom-[4cqh] right-[4cqh] z-[1]">
+          {dimmed && shortfall !== null ? (
+            <StillNeed theme={theme} shortfall={shortfall} />
+          ) : (
+            <Seal affordance={affordance} />
+          )}
         </div>
-      )}
+      </button>
     </motion.div>
   );
 }

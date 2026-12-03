@@ -41,10 +41,8 @@ export function OpponentSeat({
 
   return (
     <div
-      className={`player-seat flex flex-col gap-1.5 rounded-lg border-2 p-2 transition ${
-        isActive
-          ? "border-[var(--candle)] bg-[var(--candle)]/15 shadow-md shadow-[var(--candle)]/20"
-          : "border-[var(--cream-2)]/70 bg-[var(--parchment)]/90"
+      className={`player-seat parchment-surface flex flex-col gap-1.5 rounded-lg border-2 p-2 transition ${
+        isActive ? "border-[var(--candle)] shadow-md shadow-[var(--candle)]/40" : "border-[var(--cream-2)]/70"
       }`}
     >
       <div className="flex items-start gap-3">

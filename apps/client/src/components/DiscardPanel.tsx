@@ -59,7 +59,7 @@ export function DiscardPanel({
           Return {mustDiscard} gem{mustDiscard === 1 ? "" : "s"} to end your turn
         </div>
 
-        <div className="ch-body bg-[var(--parchment)] p-4">
+        <div className="ch-body parchment-surface p-4">
           <h2 className="ch-heading mb-1 text-xl text-[var(--ink)]">
             You hold {held} — the limit is {held - mustDiscard}
           </h2>

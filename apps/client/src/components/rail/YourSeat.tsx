@@ -226,20 +226,18 @@ export function YourSeat({
 
   return (
     <div
-      className={`player-seat flex flex-col gap-1.5 rounded-lg border-2 p-2 transition ${
-        isActive
-          ? "border-[var(--candle)] bg-[var(--candle)]/15 shadow-md shadow-[var(--candle)]/20"
-          : "border-[var(--cream-2)]/50 bg-[var(--leather)]"
+      className={`player-seat leather-panel flex h-full flex-col gap-3 rounded-lg p-3 transition ${
+        isActive ? "leather-panel--active" : ""
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
           <ProgressRing value={player.points} target={targetPoints} />
           <div className="flex flex-col gap-0.5">
-            <span className="ch-body text-xs font-semibold text-[var(--cream)]">
-              {name} <span className="ch-label text-[9px] text-[var(--gilt)]">you</span>
+            <span className="ch-heading text-base text-[var(--cream)]">
+              {name} <span className="ch-label text-[10px] text-[var(--gilt)]">you</span>
             </span>
-            <span className="ch-body text-[10px] text-[var(--cream)]/70">
+            <span className="ch-body text-[11px] text-[var(--cream)]/70">
               {player.purchased.length} card{player.purchased.length === 1 ? "" : "s"}
               {player.nobles.length > 0 ? ` · ${player.nobles.length} noble${player.nobles.length === 1 ? "" : "s"}` : " · no nobles yet"}
             </span>
@@ -247,7 +245,7 @@ export function YourSeat({
         </div>
 
         <div className="flex flex-col items-end gap-0.5">
-          <span className="ch-label text-[9px] text-[var(--cream)]/60">
+          <span className="ch-label text-[10px] text-[var(--cream)]/60">
             reserved {player.reserved.length} / {maxReserved}
           </span>
           <ReservedSlots
@@ -262,33 +260,33 @@ export function YourSeat({
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-[var(--cream)]/20 pt-1">
-        <span className="ch-label text-[9px] text-[var(--cream)]/60">gems in hand</span>
-        <span className="ch-numeral text-[10px] text-[var(--cream)]/80">
+      <div className="flex items-center justify-between border-t border-[var(--cream)]/20 pt-2">
+        <span className="ch-label text-[10px] text-[var(--cream)]/60">gems in hand</span>
+        <span className="ch-numeral text-xs text-[var(--cream)]/80">
           {heldTokens} / {maxTokens}
         </span>
       </div>
-      <div ref={tokensAnchor} className="flex items-center justify-between gap-1">
+      <div ref={tokensAnchor} className="flex items-center justify-between gap-2">
         {TOKEN_COLORS.map((c) => (
           <span
             key={c}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--cream-2)]/40 bg-black/10"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--cream-2)]/40 bg-black/15 shadow-inner"
           >
             {player.tokens[c] > 0 ? (
               <span className="flex flex-col items-center leading-none">
-                <GemImage theme={theme} color={c} size={14} />
-                <span className="ch-numeral text-[9px] text-[var(--cream)]">{player.tokens[c]}</span>
+                <GemImage theme={theme} color={c} size={30} />
+                <span className="ch-numeral text-sm text-[var(--cream)]">{player.tokens[c]}</span>
               </span>
             ) : (
-              <EmptyCell round size={20} />
+              <EmptyCell round size={40} />
             )}
           </span>
         ))}
       </div>
 
-      <div className="border-t border-[var(--cream)]/20 pt-1">
-        <span className="ch-label text-[9px] text-[var(--cream)]/60">bonuses · cards you own</span>
-        <div className="mt-1">
+      <div className="flex flex-1 flex-col justify-center border-t border-[var(--cream)]/20 pt-2">
+        <span className="ch-label text-[10px] text-[var(--cream)]/60">bonuses · cards you own</span>
+        <div className="mt-2 flex flex-1 items-center">
           <BonusColumns player={player} theme={theme} tableauRef={tableauAnchor} />
         </div>
       </div>
