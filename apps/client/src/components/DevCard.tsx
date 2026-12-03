@@ -85,7 +85,11 @@ export function DevCard({
         aria-label={`Tier ${frame.label} ${card.bonus} card, ${card.points} points`}
         className={`relative flex h-full w-full flex-col overflow-hidden rounded-lg border-2 text-left transition
           ${ringFor(affordance, selected)}
-          ${interactive ? "hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none" : "cursor-default"}`}
+          ${
+            interactive
+              ? "hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--gilt)]"
+              : "cursor-default"
+          }`}
         style={{ background: theme.cardFace, borderColor: frame.border }}
       >
         {/* The illustration, full bleed behind everything. Dimming an illustrated card is a
