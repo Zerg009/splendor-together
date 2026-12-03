@@ -371,6 +371,7 @@ export function Board({
           {/* Nobles: their own column between the market and the player rail, not a top
               strip - matching the design, and leaving the market's own row heights alone. */}
           <aside className="board-nobles flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
+            <span className="ch-label shrink-0 text-[11px] text-[var(--gilt)]">nobles</span>
             {nobleTiles}
             {visitedNobleSlots}
           </aside>
