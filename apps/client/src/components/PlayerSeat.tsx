@@ -6,7 +6,7 @@ import { useAnchor } from "../lib/anchors.js";
 import { cardArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
 import { DevCard } from "./DevCard.js";
-import { GemIcon, GemImage } from "./GemIcon.js";
+import { CostDisc, GemIcon, GemImage } from "./GemIcon.js";
 
 /**
  * One seat in the player rail, opponent or you, at two densities rather than two components.
@@ -231,6 +231,81 @@ function ReservedCards({
   );
 }
 
+/** A zero in the ledger, per the shape grammar: a dashed outline, never a written "0". */
+function EmptyCell({ round }: { readonly round: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`block h-[14px] w-[14px] border border-dashed border-[var(--ink)]/30 ${round ? "rounded-full" : "rounded-[3px]"}`}
+    />
+  );
+}
+
+/**
+ * An opponent's ledger: a fixed 6-column grid (the 5 gems, then gold), bonus cards owned on top
+ * and loose gems held below, so every colour sits in the same column whether or not it's the one
+ * you're currently comparing. Gold has no bonus row of its own - it is never a permanent
+ * discount - so that cell is left as plain space rather than a dashed zero, which would claim a
+ * currency that doesn't exist.
+ */
+function OpponentLedger({ player, theme }: { readonly player: RedactedPlayer; readonly theme: ThemePack }) {
+  const tokensAnchor = useAnchor(anchors.tokens(player.seat));
+  const tableauAnchor = useAnchor(anchors.tableau(player.seat));
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div ref={tableauAnchor} className="grid grid-cols-6 items-center justify-items-center gap-1">
+        {TOKEN_COLORS.map((c) =>
+          c === "gold" ? (
+            <span key={c} aria-hidden="true" className="block h-[14px] w-[14px]" />
+          ) : player.bonuses[c] > 0 ? (
+            <CostDisc key={c} theme={theme} color={c} count={player.bonuses[c]} shape="rect" className="text-[13px]" />
+          ) : (
+            <EmptyCell key={c} round={false} />
+          ),
+        )}
+      </div>
+      <div ref={tokensAnchor} className="grid grid-cols-6 items-center justify-items-center gap-1">
+        {TOKEN_COLORS.map((c) =>
+          player.tokens[c] > 0 ? (
+            <span
+              key={c}
+              className="inline-flex h-[14px] items-center justify-center gap-0.5 rounded-full border border-[var(--cream-2)] bg-[var(--parchment)] px-0.5"
+            >
+              <GemImage theme={theme} color={c} size={9} />
+              <span className="ch-numeral text-[9px] text-[var(--ink)]">{player.tokens[c]}</span>
+            </span>
+          ) : (
+            <EmptyCell key={c} round />
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * How many cards an opponent has reserved, as small filled marks rather than a bare number -
+ * closer to the shape grammar's spirit of showing quantity as shapes. Identity stays hidden
+ * (reserved cards are secret), so this is a count only, never a tier or colour.
+ */
+function ReservedMarks({ count }: { readonly count: number }) {
+  return (
+    <span className="flex items-center gap-1.5 text-[10px] text-[var(--ink)]/60">
+      <span className="ch-label text-[9px]">reserved</span>
+      {count === 0 ? (
+        <span>none</span>
+      ) : (
+        <span className="flex items-center gap-0.5">
+          {Array.from({ length: count }, (_, i) => (
+            <span key={i} aria-hidden="true" className="block h-[10px] w-[8px] rounded-[1px] bg-[var(--ink)]/50" />
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
 export function PlayerSeat({
   player,
   name,
@@ -253,9 +328,9 @@ export function PlayerSeat({
   readonly selectedReservedId?: string | null;
   readonly onSelectReserved?: (cardId: string) => void;
 }) {
-  const tokensAnchor = useAnchor(anchors.tokens(player.seat));
+  const tokensAnchor = useAnchor(isMe ? anchors.tokens(player.seat) : undefined);
   const reserveAnchor = useAnchor(isMe ? undefined : anchors.reserve(player.seat));
-  const tableauAnchor = useAnchor(isMe ? undefined : anchors.tableau(player.seat));
+  const tableauAnchor = useAnchor(isMe ? anchors.tableau(player.seat) : undefined);
 
   const tokens = TOKEN_COLORS.filter((c) => player.tokens[c] > 0);
   const bonuses = GEM_COLORS.filter((c) => player.bonuses[c] > 0);
@@ -280,44 +355,56 @@ export function PlayerSeat({
         </span>
       </div>
 
-      {/* gems in hand - the photographed stone, since this is large enough to show one */}
-      <div ref={tokensAnchor} className="flex min-h-[20px] flex-wrap items-center gap-1.5">
-        {tokens.length === 0 && (
-          <span className={`text-[10px] ${isMe ? "text-[var(--cream)]/50" : "text-[var(--ink)]/40"}`}>no tokens</span>
-        )}
-        {tokens.map((c) => (
-          <span key={c} className="inline-flex items-center gap-0.5 rounded-full bg-black/10 px-1 py-0.5">
-            <GemImage theme={theme} color={c} size={isMe ? 16 : 11} />
-            <span className={`ch-numeral text-[10px] ${isMe ? "text-[var(--cream)]" : "text-[var(--ink)]"}`}>
-              {player.tokens[c]}
-            </span>
-          </span>
-        ))}
-      </div>
-
-      {/* permanent bonuses - card-shaped swatches, the shape grammar's sign for "a bonus you
-          own" rather than a loose gem chip */}
-      {bonuses.length > 0 && (
-        <div
-          ref={tableauAnchor}
-          className={`flex flex-wrap items-center gap-1 border-t pt-1 ${
-            isMe ? "border-[var(--cream)]/20" : "border-[var(--cream-2)]/60"
-          }`}
-        >
-          {bonuses.map((c) => (
-            <span
-              key={c}
-              title={`${player.bonuses[c]} ${c} bonus`}
-              className="inline-flex items-center gap-0.5 rounded border border-[var(--cream-2)] bg-[var(--parchment)] px-1 py-0.5"
-            >
-              <GemIcon theme={theme} color={c} size={11} />
-              <span className="ch-numeral text-[10px] text-[var(--ink)]">{player.bonuses[c]}</span>
-            </span>
-          ))}
-        </div>
+      {!isMe && (
+        <span className="ch-body text-[10px] text-[var(--ink)]/70">
+          {player.purchased.length} card{player.purchased.length === 1 ? "" : "s"}
+          {player.nobles.length > 0 ? ` · ${player.nobles.length} noble${player.nobles.length === 1 ? "" : "s"}` : ""}
+        </span>
       )}
 
       {isMe ? (
+        <>
+          {/* gems in hand - the photographed stone, since this is large enough to show one */}
+          <div ref={tokensAnchor} className="flex min-h-[20px] flex-wrap items-center gap-1.5">
+            {tokens.length === 0 && <span className="text-[10px] text-[var(--cream)]/50">no tokens</span>}
+            {tokens.map((c) => (
+              <span key={c} className="inline-flex items-center gap-0.5 rounded-full bg-black/10 px-1 py-0.5">
+                <GemImage theme={theme} color={c} size={16} />
+                <span className="ch-numeral text-[10px] text-[var(--cream)]">{player.tokens[c]}</span>
+              </span>
+            ))}
+          </div>
+
+          {/* permanent bonuses - card-shaped swatches, the shape grammar's sign for "a bonus
+              you own" rather than a loose gem chip */}
+          {bonuses.length > 0 && (
+            <div ref={tableauAnchor} className="flex flex-wrap items-center gap-1 border-t border-[var(--cream)]/20 pt-1">
+              {bonuses.map((c) => (
+                <span
+                  key={c}
+                  title={`${player.bonuses[c]} ${c} bonus`}
+                  className="inline-flex items-center gap-0.5 rounded border border-[var(--cream-2)] bg-[var(--parchment)] px-1 py-0.5"
+                >
+                  <GemIcon theme={theme} color={c} size={11} />
+                  <span className="ch-numeral text-[10px] text-[var(--ink)]">{player.bonuses[c]}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* The flight target for this seat's reserves. An opponent's reserved card is secret,
+              so there is nothing to draw here beyond the count - but a `reserve` log entry
+              still names this seat, and the flight needs somewhere on screen to land. */}
+          <span ref={reserveAnchor}>
+            <ReservedMarks count={player.reserved.length} />
+          </span>
+          <OpponentLedger player={player} theme={theme} />
+        </>
+      )}
+
+      {isMe && (
         <div className="flex items-start gap-2 border-t border-[var(--cream)]/20 pt-1.5">
           <OwnedCards player={player} theme={theme} />
           {maxReserved !== undefined && buyableReservedIds !== undefined && onSelectReserved !== undefined && (
@@ -329,18 +416,6 @@ export function PlayerSeat({
               onSelectReserved={onSelectReserved}
             />
           )}
-        </div>
-      ) : (
-        <div className="flex items-center justify-between gap-2">
-          {/* The flight target for this seat's reserves. An opponent's reserved card is secret,
-              so there is nothing to draw here beyond the count - but a `reserve` log entry
-              still names this seat, and the flight needs somewhere on screen to land. */}
-          <span ref={reserveAnchor} className="text-[10px] text-[var(--ink)]/60">
-            {player.reserved.length > 0 ? `${player.reserved.length} reserved` : "none reserved"}
-          </span>
-          <span className="ch-body shrink-0 text-[10px] text-[var(--ink)]/60">
-            {player.purchased.length}c{player.nobles.length > 0 ? ` · ${player.nobles.length}n` : ""}
-          </span>
         </div>
       )}
     </div>
