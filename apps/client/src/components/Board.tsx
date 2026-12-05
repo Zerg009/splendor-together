@@ -11,12 +11,13 @@ import {
 } from "@splendor/engine";
 import type { PlayerView, SeatInfo } from "@splendor/protocol";
 import { AnimatePresence } from "motion/react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
 import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
 import { useMediaQuery } from "../lib/hooks.js";
 import { composePayment, describePayment, paymentChoices } from "../lib/payment.js";
+import { playTurnChime } from "../lib/sound.js";
 import type { ChatLine, GameStore } from "../lib/store.js";
 import {
   type CardAffordance,
@@ -105,6 +106,18 @@ export function Board({
   const isMyTurn = view.active === view.seat;
   const canAct = isMyTurn && view.phase === "awaitingAction" && !pendingAction;
   const me = view.players[view.seat];
+
+  // A chime on the false -> true edge only, not on true itself - ref starts already equal to
+  // the first render's value, so opening (or reconnecting into) a game that happens to already
+  // be your turn stays silent; only a live hand-off while you're watching plays the sound. A
+  // user asked for this "maybe"; they also mentioned a turn timer planned for later, which would
+  // want its own sound for a different reason (time running out, not time starting) - queued
+  // separately since there's no timer to hang it on yet.
+  const wasMyTurn = useRef(isMyTurn);
+  useEffect(() => {
+    if (isMyTurn && !wasMyTurn.current) playTurnChime();
+    wasMyTurn.current = isMyTurn;
+  }, [isMyTurn]);
 
   // specs/04-05's tablet-portrait and phone layouts are their own top-level compositions, not a
   // CSS reflow of the desktop one (see styles.css's `.tablet-board`/`.phone-board` comments) -
