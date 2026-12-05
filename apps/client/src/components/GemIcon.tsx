@@ -63,8 +63,23 @@ export function GemImage({
   const url = gemArtUrl(color);
   if (url === undefined) return <GemIcon theme={theme} color={color} size={size} />;
   // `contain`, and no circular clip: the stones are cut out with real alpha, so they want to
-  // sit on whatever is behind them rather than be cropped into a disc of their own.
-  return <img src={url} alt={color} style={{ width: size, height: size }} className="shrink-0 object-contain" />;
+  // sit on whatever is behind them rather than be cropped into a disc of their own. A solid
+  // black outline, traced along that same alpha edge (four hard drop-shadows at the compass
+  // points - the same technique `CostDisc`'s rect gem overlay already uses), is what a user
+  // asked for: without one, a pale stone (diamond especially) can read as having no edge at all
+  // against an equally pale background.
+  return (
+    <img
+      src={url}
+      alt={color}
+      style={{
+        width: size,
+        height: size,
+        filter: "drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)",
+      }}
+      className="shrink-0 object-contain"
+    />
+  );
 }
 
 /**

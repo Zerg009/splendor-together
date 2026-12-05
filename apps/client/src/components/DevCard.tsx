@@ -380,8 +380,12 @@ export function HiddenReservedCard({ theme, tier }: { readonly theme: ThemePack;
   const back = backArtUrl(tier);
   return (
     <div
-      className="relative flex h-10 w-7 shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded border"
-      style={{ background: frame.border, borderColor: frame.border }}
+      // Solid black border (was the tier's own frame colour) - once the real deck-back art
+      // fills the thumbnail edge to edge, a tier-coloured border reads as part of that art
+      // rather than as the card's own edge; a user asked for a solid outline specifically so
+      // gem/card thumbnails never blend into whatever is behind them.
+      className="relative flex h-10 w-7 shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded border border-black"
+      style={{ background: frame.border }}
       title={`Tier ${frame.label} card, reserved`}
     >
       {/* The real deck-back art, same as `CardBack`/`DeckButton` use - a user asked for this

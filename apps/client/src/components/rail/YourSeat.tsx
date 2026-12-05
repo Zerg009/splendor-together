@@ -148,7 +148,10 @@ function BonusColumn({
               onMouseLeave={() => onHover(null)}
               onFocus={() => onHover(card.id)}
               onBlur={() => onHover(null)}
-              className="absolute left-0 overflow-hidden rounded border border-[var(--ink)]/50 shadow-sm transition hover:-translate-y-1 focus:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-[var(--gilt)]"
+              // Solid, not translucent (was `border-[var(--ink)]/50`) - a user asked for a solid
+              // black border on card thumbnails specifically so a strip doesn't blend into a
+              // similarly dark painting behind it.
+              className="absolute left-0 overflow-hidden rounded border border-black shadow-sm transition hover:-translate-y-1 focus:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-[var(--gilt)]"
               style={{ top: i * strip, width: BAR_W, height: BAR_H, background: theme.cardFace, zIndex: i }}
             >
               <MiniCard theme={theme} cardId={card.id} width={BAR_W} />
