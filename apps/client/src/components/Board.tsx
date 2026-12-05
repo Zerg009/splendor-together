@@ -578,7 +578,17 @@ export function Board({
           />
         )}
 
-        {view.phase === "finished" && <GameOverScreen view={view} names={names} onNewGame={onNewGame} />}
+        {view.phase === "finished" && (
+          <GameOverScreen
+            view={view}
+            names={names}
+            onNewGame={onNewGame}
+            onOpenLog={() => {
+              setSideTab("log");
+              setPanelOpen(true);
+            }}
+          />
+        )}
 
         {/* Cards, tokens and nobles in transit. A fixed overlay, so it is drawn over
             everything and is not clipped by the board's own overflow. */}
