@@ -319,18 +319,21 @@ export function YourSeat({
       </div>
       {/* A user found the old layout (a small gem image and an even smaller number both
           crammed inside the same circle) "weird" and asked for the gem to fill the circle, with
-          the count sitting beside it instead of squeezed in underneath. */}
+          the count sitting beside it - which in turn put the count outside the circle entirely
+          and, with six columns (5 gems + gold) each a circle-plus-badge wide, pushed the last
+          column off the edge of the rail. The count now overlaps the gem circle's own corner
+          instead of sitting beside it: back on the circle per the user's reference image, and
+          narrow enough again that all six columns fit. */}
       <div ref={tokensAnchor} className="flex items-center justify-between gap-1">
         {TOKEN_COLORS.map((c) => (
-          <span key={c} className="flex shrink-0 items-center gap-1">
+          <span key={c} className="relative flex h-14 w-14 shrink-0 items-center justify-center">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--cream-2)]/40 bg-black/15 shadow-inner">
               {player.tokens[c] > 0 ? <GemImage theme={theme} color={c} size={48} /> : <EmptyCell round size={40} />}
             </span>
             {player.tokens[c] > 0 && (
-              // A badge - cream background, gilt ring - not bare text, per the reference
-              // image's own poker-chip count badge, just moved beside the gem instead of
-              // overlapping its corner.
-              <span className="ch-numeral flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[var(--gilt)] bg-[var(--parchment)] text-sm text-[var(--ink)]">
+              // A badge - cream background, gilt ring - overlapping the gem circle's
+              // bottom-right corner, per the reference image's own poker-chip count badge.
+              <span className="ch-numeral absolute -bottom-1 -right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--gilt)] bg-[var(--parchment)] text-xs text-[var(--ink)]">
                 {player.tokens[c]}
               </span>
             )}
