@@ -2,7 +2,6 @@ import type { ThemePack } from "@splendor/art";
 import { TOKEN_COLORS, type TokenColor } from "@splendor/engine";
 import type { RedactedPlayer } from "@splendor/protocol";
 import { GemIcon } from "../GemIcon.js";
-import { EmptyCell } from "./SeatPieces.js";
 
 /**
  * A plain number on a solid gem-coloured ground - no silhouette, no border ring. The reference
@@ -10,8 +9,13 @@ import { EmptyCell } from "./SeatPieces.js";
  * replacing the pill-with-icon treatment `CostDisc` uses elsewhere): this ledger is small and
  * dense enough across six columns that the colour alone, read against the column's own header
  * icon just above, is clearer than packing an icon into the same few pixels as the number.
- * `round` tells bonus cards (card-shaped, square corners) and loose gems (poker-chip disc) apart
- * - the one piece of the design's shape grammar this still keeps.
+ * `round` tells bonus cards (card-shaped) and loose gems (poker-chip disc) apart - the one piece
+ * of the design's shape grammar this still keeps. The bonus chip is a true rectangle, not a
+ * square - a second user request, after the first pass used the same square footprint for both:
+ * a card is taller than it is wide, so a narrower-than-tall shape reads as "card" at a glance
+ * the way an actual square doesn't, regardless of what DESIGN.md's own prose calls it.
+ * Builds its own empty (dashed, zero) state rather than delegating to `SeatPieces.tsx`'s
+ * `EmptyCell`, so the dashed placeholder is the same rectangle as the filled chip, not a square.
  */
 function ColorCount({
   theme,
@@ -24,13 +28,14 @@ function ColorCount({
   readonly count: number;
   readonly round: boolean;
 }) {
-  if (count <= 0) return <EmptyCell round={round} />;
+  const shapeClass = round ? "h-[15px] w-[15px] rounded-full" : "h-[17px] w-[12px] rounded-[2px]";
+  if (count <= 0) {
+    return <span aria-hidden="true" className={`block border border-dashed border-[var(--ink)]/30 ${shapeClass}`} />;
+  }
   const ink = color === "diamond" || color === "gold" ? "var(--ink)" : "#ffffff";
   return (
     <span
-      className={`ch-numeral flex h-[15px] min-w-[15px] items-center justify-center px-[2px] text-[10px] leading-none ${
-        round ? "rounded-full" : "rounded-[3px]"
-      }`}
+      className={`ch-numeral flex items-center justify-center text-[10px] leading-none ${shapeClass}`}
       style={{ background: theme.gems[color].fill, color: ink }}
     >
       {count}
@@ -72,7 +77,7 @@ export function GemLedger({
       <div ref={tableauRef} className="grid grid-cols-6 items-center justify-items-center gap-1">
         {TOKEN_COLORS.map((c) =>
           c === "gold" ? (
-            <span key={c} aria-hidden="true" className="block h-[15px] w-[15px]" />
+            <span key={c} aria-hidden="true" className="block h-[17px] w-[12px]" />
           ) : (
             <ColorCount key={c} theme={theme} color={c} count={player.bonuses[c]} round={false} />
           ),
