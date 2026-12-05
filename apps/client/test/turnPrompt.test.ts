@@ -106,10 +106,10 @@ describe("describeTurn", () => {
     expect(prompt.headline).toBe("Your turn");
     expect(prompt.tone).toBe("yours");
     expect(prompt.options).toEqual([
-      "buy a card",
-      "take 3 different gems (ruby, onyx are out)",
-      "take 2 of one colour",
-      "reserve any card or deck — 3 slots free",
+      { kind: "buy", label: "buy a card" },
+      { kind: "takeDifferent", label: "take 3 different gems", detail: "ruby, onyx are out", colors: ["diamond", "sapphire", "emerald"] },
+      { kind: "takeTwo", label: "take 2 of one colour", colors: ["ruby"] },
+      { kind: "reserve", label: "reserve any card or deck", detail: "3 slots free" },
     ]);
     expect(prompt.hint).toBeUndefined();
   });
@@ -117,7 +117,7 @@ describe("describeTurn", () => {
   it("counts affordable cards when there is more than one", () => {
     const option = { source: { kind: "visible", tier: 1, index: 0 } as const, cardId: "x", payment: { diamond: 0, sapphire: 0, emerald: 0, ruby: 0, onyx: 0, gold: 0 }, goldNeeded: 0 };
     const prompt = describeTurn(ctx({ legalActions: { ...NO_ACTIONS, purchase: [option, option, option] } }), NAMES);
-    expect(prompt.options[0]).toBe("buy a card (3 affordable)");
+    expect(prompt.options[0]).toEqual({ kind: "buy", label: "buy a card", detail: "3 affordable" });
   });
 
   it("never mentions buying when nothing is affordable, and explains why", () => {
@@ -131,8 +131,7 @@ describe("describeTurn", () => {
       }),
       NAMES,
     );
-    expect(prompt.options).not.toContain("buy a card");
-    expect(prompt.options.some((o) => o.startsWith("buy"))).toBe(false);
+    expect(prompt.options.some((o) => o.kind === "buy")).toBe(false);
     expect(prompt.hint).toBe("You can't afford any card yet — take gems or reserve a card.");
   });
 
@@ -150,13 +149,13 @@ describe("describeTurn", () => {
       ctx({ legalActions: { ...NO_ACTIONS, purchase: [option] }, reservedCount: 3, maxReserved: 3 }),
       NAMES,
     );
-    expect(prompt.options).not.toContain("reserve a card");
+    expect(prompt.options.some((o) => o.kind === "reserve")).toBe(false);
     expect(prompt.hint).toBe("Reserve full — you already hold 3 reserved cards.");
   });
 
   it("offers passing only when the engine says the seat is stuck", () => {
-    expect(describeTurn(ctx({ legalActions: { ...NO_ACTIONS, canPass: true } }), NAMES).options).toContain("pass");
-    expect(describeTurn(ctx(), NAMES).options).not.toContain("pass");
+    expect(describeTurn(ctx({ legalActions: { ...NO_ACTIONS, canPass: true } }), NAMES).options).toContainEqual({ kind: "pass", label: "pass" });
+    expect(describeTurn(ctx(), NAMES).options.some((o) => o.kind === "pass")).toBe(false);
   });
 
   it("takes over the prompt while discarding", () => {
@@ -181,7 +180,7 @@ describe("describeTurn", () => {
 
   it("handles a short take when the bank has run low", () => {
     const prompt = describeTurn(ctx({ legalActions: { ...NO_ACTIONS, takeDifferent: [["ruby"]] } }), NAMES);
-    expect(prompt.options).toContain("take 1 gem");
+    expect(prompt.options).toContainEqual({ kind: "takeDifferent", label: "take 1 gem", colors: ["ruby"] });
   });
 
   it("names who the turn passes to next, wrapping around the seat order", () => {

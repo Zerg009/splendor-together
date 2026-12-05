@@ -2,7 +2,7 @@ import type { ThemePack } from "@splendor/art";
 import { TOKEN_COLORS, type Card as EngineCard, type GemColor, type TokenCount } from "@splendor/engine";
 import { AnimatePresence, motion } from "motion/react";
 import type { PaymentBreakdown, PaymentChoice } from "../lib/payment.js";
-import type { Shortfall, TurnPrompt } from "../lib/turnPrompt.js";
+import type { Shortfall, TurnOption, TurnPrompt } from "../lib/turnPrompt.js";
 import { GemIcon } from "./GemIcon.js";
 
 /*
@@ -34,7 +34,9 @@ export function ActionPrompt({ prompt }: { readonly prompt: TurnPrompt }) {
           {prompt.headline}
         </motion.span>
       </AnimatePresence>
-      {prompt.options.length > 0 && <span className="text-xs opacity-90">{prompt.options.join(" · ")}</span>}
+      {prompt.options.length > 0 && (
+        <span className="text-xs opacity-90">{prompt.options.map((o) => o.label).join(" · ")}</span>
+      )}
       {prompt.hint !== undefined && <span className="text-xs italic opacity-80">{prompt.hint}</span>}
     </div>
   );
@@ -183,6 +185,57 @@ function PaymentBreakdownView({
   );
 }
 
+/**
+ * The icon in front of each turn-option bullet, picked from `option.kind` rather than parsed out
+ * of its text - a user pointed at a reference design where each line of guidance carries its own
+ * glyph (a filled check for buying, the gems themselves for taking, a card-back for reserving)
+ * instead of the flat "▸" triangle every line used to share, which was a real part of why the
+ * panel "looks pretty empty" next to that reference. No emoji anywhere in this app (specs/07),
+ * so these are small hand-drawn SVGs rather than a Unicode card-back/checkmark glyph.
+ */
+function TurnOptionIcon({ theme, option }: { readonly theme: ThemePack; readonly option: TurnOption }) {
+  switch (option.kind) {
+    case "buy":
+      return (
+        <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden="true" className="shrink-0">
+          <circle cx={12} cy={12} r={11} fill="var(--gilt)" />
+          <path d="M7 12.5l3.2 3.2L17 8.5" stroke="var(--ink)" strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "takeDifferent":
+    case "takeTwo":
+      return (
+        <span className="inline-flex shrink-0 items-center gap-0.5">
+          {(option.colors ?? []).slice(0, 3).map((c, i) => (
+            <GemIcon key={`${c}-${i}`} theme={theme} color={c} size={14} />
+          ))}
+        </span>
+      );
+    case "reserve":
+      return (
+        <svg viewBox="0 0 24 24" width={16} height={18} aria-hidden="true" className="shrink-0">
+          <rect x={3} y={1.5} width={18} height={21} rx={3} fill="var(--leather)" stroke="var(--gilt)" strokeWidth={1.3} />
+          <circle cx={9} cy={12} r={1.6} fill="var(--gilt)" />
+          <circle cx={15} cy={12} r={1.6} fill="var(--gilt)" />
+        </svg>
+      );
+    case "pass":
+      return (
+        <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden="true" className="shrink-0">
+          <path
+            d="M4 12h15M13 6l6 6-6 6"
+            stroke="var(--ink)"
+            strokeOpacity={0.7}
+            strokeWidth={2.2}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+  }
+}
+
 /** A gem still missing from a shortfall, as "need 2 more ⬟" rather than a bare count. */
 function ShortfallLine({ theme, shortfall }: { readonly theme: ThemePack; readonly shortfall: Shortfall }) {
   const colours = Object.entries(shortfall.byColor).filter(([, n]) => (n ?? 0) > 0) as [GemColor, number][];
@@ -235,7 +288,7 @@ export function ActionCard({
   // The "Or:" footer in the selected-card body reuses the same legal-action phrasing the idle
   // body shows, minus "buy a card" - you're already looking at buying one, so repeating that
   // here would just be noise.
-  const orOptions = prompt.options.filter((o) => !o.startsWith("buy"));
+  const orOptions = prompt.options.filter((o) => o.kind !== "buy");
 
   return (
     <div
@@ -359,7 +412,7 @@ export function ActionCard({
 
               {orOptions.length > 0 && (
                 <p className="border-t border-[var(--cream-2)]/60 pt-1.5 text-[10px] leading-snug text-[var(--ink)]/60">
-                  <span className="ch-label">or:</span> {orOptions.join(" · ")}
+                  <span className="ch-label">or:</span> {orOptions.map((o) => o.label).join(" · ")}
                 </p>
               )}
             </>
@@ -382,13 +435,14 @@ export function ActionCard({
           ) : (
             <>
               {prompt.options.length > 0 && (
-                <ul className="flex flex-col gap-0.5">
+                <ul className="flex flex-col gap-1.5">
                   {prompt.options.map((option) => (
-                    <li key={option} className="flex gap-1.5 text-xs leading-snug text-[var(--ink)]/85">
-                      <span aria-hidden="true" className="text-[var(--gilt)]">
-                        ▸
+                    <li key={option.kind} className="flex items-center gap-2 rounded bg-black/[0.06] px-1.5 py-1">
+                      <TurnOptionIcon theme={theme} option={option} />
+                      <span className="text-sm leading-snug text-[var(--ink)]">
+                        <span className="font-bold">{option.label[0]?.toUpperCase()}{option.label.slice(1)}</span>
+                        {option.detail !== undefined && <span className="text-[var(--ink)]/70"> — {option.detail}</span>}
                       </span>
-                      <span>{option}</span>
                     </li>
                   ))}
                 </ul>

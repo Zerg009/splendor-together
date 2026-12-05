@@ -47,10 +47,26 @@ export function missingGems(card: Card, player: RedactedPlayer): Shortfall | nul
 
 export type PromptTone = "idle" | "yours" | "urgent";
 
+/** What kind of action a `TurnOption` describes - lets the UI pick an icon without parsing text. */
+export type TurnOptionKind = "buy" | "takeDifferent" | "takeTwo" | "reserve" | "pass";
+
+export interface TurnOption {
+  readonly kind: TurnOptionKind;
+  /** The bold lead phrase, e.g. "Buy a card". */
+  readonly label: string;
+  /** The lighter trailing clause after it, e.g. "6 are within reach" - absent when the option
+   *  needs no further detail (`take 2 of one colour`, `pass`). */
+  readonly detail?: string;
+  /** Which gem colours this option actually involves, for `takeDifferent`/`takeTwo` only - the
+   *  UI draws these as the bullet's own icon instead of a generic one, so "ruby is out" reads
+   *  against the exact colours you could actually take. */
+  readonly colors?: readonly GemColor[];
+}
+
 export interface TurnPrompt {
   readonly headline: string;
-  /** The things this player may actually do, in plain words. Empty when it isn't their turn. */
-  readonly options: readonly string[];
+  /** The things this player may actually do. Empty when it isn't their turn. */
+  readonly options: readonly TurnOption[];
   /** Explains a *missing* option, e.g. why nothing can be bought. */
   readonly hint?: string;
   /** Who the turn passes to next, shown only alongside "Your turn" - naming who's waiting is
@@ -107,28 +123,35 @@ export function describeTurn(ctx: TurnContext, names: readonly string[]): TurnPr
     };
   }
 
-  const options: string[] = [];
+  const options: TurnOption[] = [];
 
   if (legal.purchase.length > 0) {
-    options.push(legal.purchase.length === 1 ? "buy a card" : `buy a card (${legal.purchase.length} affordable)`);
+    options.push(
+      legal.purchase.length === 1
+        ? { kind: "buy", label: "buy a card" }
+        : { kind: "buy", label: "buy a card", detail: `${legal.purchase.length} affordable` },
+    );
   }
 
-  const takeSize = legal.takeDifferent[0]?.length ?? 0;
-  if (takeSize > 0) {
-    const base = takeSize === 1 ? "take 1 gem" : `take ${takeSize} different gems`;
+  const takeCombo = legal.takeDifferent[0];
+  const takeSize = takeCombo?.length ?? 0;
+  if (takeCombo !== undefined && takeSize > 0) {
+    const label = takeSize === 1 ? "take 1 gem" : `take ${takeSize} different gems`;
     // Only worth naming which colours are out when the full three-different take is still on
     // the table - a short take (one or two colours) already says "the bank is thin" on its own,
     // so spelling out every other missing colour on top of that would just be noise.
     const missing = takeSize === 3 ? GEM_COLORS.filter((c) => !legal.takeDifferent.some((combo) => combo.includes(c))) : [];
-    const note = missing.length > 0 ? ` (${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} out)` : "";
-    options.push(base + note);
+    const detail = missing.length > 0 ? `${missing.join(", ")} ${missing.length === 1 ? "is" : "are"} out` : undefined;
+    options.push({ kind: "takeDifferent", label, ...(detail !== undefined ? { detail } : {}), colors: takeCombo });
   }
-  if (legal.takeTwo.length > 0) options.push("take 2 of one colour");
+  if (legal.takeTwo.length > 0) {
+    options.push({ kind: "takeTwo", label: "take 2 of one colour", colors: legal.takeTwo });
+  }
   if (legal.reserve.length > 0) {
     const free = ctx.maxReserved - ctx.reservedCount;
-    options.push(`reserve any card or deck — ${free} slot${free === 1 ? "" : "s"} free`);
+    options.push({ kind: "reserve", label: "reserve any card or deck", detail: `${free} slot${free === 1 ? "" : "s"} free` });
   }
-  if (legal.canPass) options.push("pass");
+  if (legal.canPass) options.push({ kind: "pass", label: "pass" });
 
   return {
     headline: "Your turn",
