@@ -390,27 +390,46 @@ button {
  * spec03 means by "left/right: 18px (the inner padding)... full market width": the two turn out
  * to be the same coordinates, because the market sits that same distance in already.
  */
+/*
+ * A fixed 94px here (specs/03's own nominal figure) was a real bug, not just a numbers
+ * mismatch: a buyable card's full confirm body (prestige/bonus delta, an optional gold-vs-gem
+ * toggle row per owed colour, the payment breakdown, Buy, Reserve, Cancel, the "or:" footer) runs
+ * taller than 94px, and this had no `overflow` of its own - the overflowing content didn't clip
+ * here, it kept flowing until `.board-screen`'s own `overflow: hidden` finally cut it off, which
+ * is what made Reserve specifically disappear (it sits right after Buy, so it's exactly what a
+ * taller body pushes past that edge) only on a card you could also afford, never on one you
+ * couldn't (that body is short enough to fit in 94px regardless). Spec03 itself says as much -
+ * "allow the dock to grow upward... never let it push anything off screen" - this just wasn't
+ * built that way. `height: auto` is the real fix; `min-height` keeps the empty/idle case from
+ * ever looking thinner than the nominal figure.
+ */
 .action-dock {
   position: absolute;
   inset-inline: 0;
   bottom: 18px; /* specs/03's own inset, matching the narrow baize's inner padding */
   z-index: 2;
-  height: 94px;
+  height: auto;
+  min-height: 94px;
 }
 
 /*
- * specs/03: the rows above the dock get extra bottom padding (18 + 94 + 12) so they re-centre
- * in the remaining space instead of the dock overlapping the bottom row. This has to live on
- * `.board-center` - the `container-type: size` element `.tier-stack`'s own `--row-h` formula
- * below measures against (`100cqh`) - rather than on `.tier-stack` itself: a container query's
- * `cqh` is the *container's* content-box height (its own padding already excluded), so padding
- * added anywhere else never reaches that measurement and the rows would overflow into the
- * reserved space instead of shrinking to leave it empty (the dock's own `position: absolute`
- * exempts it from needing any of this - it just sits in the padding area `.board-center` now
- * reserves).
+ * specs/03: the rows above the dock get extra bottom padding so they re-centre in the remaining
+ * space instead of the dock overlapping the bottom row. This has to live on `.board-center` -
+ * the `container-type: size` element `.tier-stack`'s own `--row-h` formula below measures
+ * against (`100cqh`) - rather than on `.tier-stack` itself: a container query's `cqh` is the
+ * *container's* content-box height (its own padding already excluded), so padding added
+ * anywhere else never reaches that measurement and the rows would overflow into the reserved
+ * space instead of shrinking to leave it empty (the dock's own `position: absolute` exempts it
+ * from needing any of this - it just sits in the padding area `.board-center` now reserves).
+ *
+ * Generous rather than the spec's own nominal 94px, for the same reason the dock itself is no
+ * longer a fixed height: a real buy confirmation (payment breakdown, gold toggles) comfortably
+ * exceeds 94px, and this is a flat reservation rather than a measurement of the dock's actual
+ * current height (no cheap way to track a sibling's dynamic height in pure CSS here), so it
+ * errs tall rather than risk clipping the rows beneath a dock that just grew into them.
  */
 .board-center--docked {
-  padding-bottom: calc(94px + 1.125rem + 0.75rem);
+  padding-bottom: calc(260px + 1.125rem + 0.75rem);
 }
 
 .tier-stack {
@@ -919,10 +938,17 @@ button {
   aspect-ratio: 1;
 }
 
+/*
+ * `align-items: flex-start`, not `stretch`: a stretched `.tablet-action-col` forces `ActionCard`
+ * into a box exactly as tall as `.tablet-seat-col` happens to be, and `ActionCard`'s own root has
+ * an unconditional `overflow-hidden` - the same mechanism that silently clipped the Reserve
+ * button off a buyable card's confirm body in the desktop dock (see `.action-dock`'s own note).
+ * Each column sizing to its own content avoids that regardless of which one is naturally taller.
+ */
 .tablet-seat-row {
   flex: 0 0 auto;
   display: flex;
-  align-items: stretch;
+  align-items: flex-start;
   gap: 0.75rem;
 }
 
