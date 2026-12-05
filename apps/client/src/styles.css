@@ -241,46 +241,158 @@ button {
   z-index: 1;
 }
 
+/*
+ * Two regions now: the baize panel (bank+market+nobles, specs/01) and the player rail. The rail
+ * has to be a *fixed* width, not `auto` or `fr`: cards in the market take their width from
+ * `aspect-ratio` x a percentage height, which an auto-sized neighbour cannot resolve (it would
+ * have to know the row height first) before the market itself can be measured - the rail sits
+ * past that boundary so it's free to be fixed for its own reasons (a stable budget for
+ * owned-card columns) without reopening that dependency.
+ *
+ * specs/02's whole table is one measured breakpoint, 1366 vs 1920, everything scaled by the same
+ * k=0.84 - this app picks a single structural switch at 1600px (also specs/03's own threshold for
+ * moving the action panel into the dock, so the two changes land together) rather than
+ * interpolating continuously, because what's switching here is chrome (rail/bank/nobles widths,
+ * gaps, padding), not the market's own card size - that still scales continuously off
+ * `--card-w-budget`/`--row-h` below, unaffected by this breakpoint.
+ */
 .board-grid {
   flex: 1;
   min-height: 0;
   display: grid;
-  /*
-   * Four regions: the bank, the market, the nobles, the player rail. The constraint that
-   * matters is unchanged from the three-column version, just relocated - the two columns
-   * flanking the market (bank, nobles) have to be a *fixed* width, not `auto` or `fr`, because
-   * cards in the centre take their width from `aspect-ratio` x a percentage height, which an
-   * auto-sized neighbour cannot resolve (it would have to know the row height first) before
-   * the centre itself can be measured. The rail sits past that boundary - nothing in the
-   * centre depends on its width - so it can be fixed for its own reasons (a stable budget for
-   * owned-card columns) without reopening that dependency.
-   */
-  grid-template-columns: 7rem minmax(0, 1fr) 11rem 28rem;
+  grid-template-columns: minmax(0, 1fr) 420px;
   align-items: stretch;
   gap: 0.5rem;
 }
 
-.board-bank,
-.board-nobles,
+@media (max-width: 1599px) {
+  .board-grid {
+    grid-template-columns: minmax(0, 1fr) 372px;
+  }
+}
+
 .board-rail {
   min-height: 0;
 }
 
 /*
+ * The baize: a raised felt panel framing bank+market+nobles together (specs/01), rather than
+ * the three of them sitting directly on the walnut table. `--baize-edge` carries the frame/
+ * shadow; the dashed "stitching" hairline is a 9px-inset pseudo-element border, per spec.
+ */
+.board-baize {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  gap: 1.75rem;
+  padding: 1.75rem;
+  border-radius: 18px;
+  background: var(--surface-baize, var(--baize));
+  box-shadow: var(--baize-edge);
+}
+
+@media (max-width: 1599px) {
+  .board-baize {
+    gap: 1.125rem;
+    padding: 1.125rem;
+    border-radius: 14px;
+  }
+}
+
+.board-baize::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  border: 1px dashed rgb(233 214 160 / 0.26);
+}
+
+.board-bank,
+.board-nobles {
+  position: relative;
+  z-index: 1;
+  min-height: 0;
+  flex: 0 0 6rem; /* 96px, specs/01 */
+}
+
+.board-nobles {
+  flex-basis: 10.5rem; /* 168px, specs/01 */
+}
+
+@media (max-width: 1599px) {
+  .board-bank {
+    flex-basis: 4rem; /* 64px, specs/02 */
+  }
+  .board-nobles {
+    flex-basis: 7.25rem; /* 116px, specs/02 */
+  }
+}
+
+/*
  * `container-type: size` so the market can size cards from its own width, not only its height -
  * safe here specifically because both of board-center's dimensions already resolve from
- * outside its own content: height flows down from `.board-grid`'s stretch (independent of
- * content, as today), and width comes from the `minmax(0, 1fr)` track, which is only knowable
- * because the flanking tracks are fixed (the constraint documented above). A container with
- * `contain: size` that *couldn't* get its size from outside would collapse to nothing - this one
- * can't, because nothing about it depends on its own content in the first place.
+ * outside its own content: height flows down from `.board-baize`'s stretch (independent of
+ * content, as today), and width comes from the flex-remainder after bank/nobles' fixed
+ * `flex-basis` above (knowable for the same reason the grid version was: the flanking tracks
+ * are fixed). A container with `contain: size` that *couldn't* get its size from outside would
+ * collapse to nothing - this one can't, because nothing about it depends on its own content in
+ * the first place.
  */
 .board-center {
+  position: relative; /* anchors `.action-dock` below */
+  z-index: 1;
   display: flex;
   flex-direction: column;
+  flex: 1 1 0%;
+  min-width: 0;
   gap: 0.5rem;
   min-height: 0;
   container-type: size;
+  /* specs/01-02: the gap between market card-gap/row-gap. A custom property (not a literal
+     value in .tier-stack/.tier-row below) so the 1600px breakpoint can retune both the gap
+     itself and the card-width formula that depends on it from one place. */
+  --tier-gap: 1rem; /* 16px */
+  --row-gap: 1.375rem; /* 22px */
+}
+
+@media (max-width: 1599px) {
+  .board-center {
+    --tier-gap: 0.75rem; /* 12px */
+    --row-gap: 0.875rem; /* 14px */
+  }
+}
+
+/*
+ * The your-turn action panel, below 1600px wide: specs/03's dock, replacing the rail copy
+ * because a render at 1366 showed the rail version overflowing the bottom of the screen.
+ * Positioned against `.board-center`'s own box rather than the baize's - its padding already
+ * puts that box exactly `--tier-gap`/panel-padding from the baize's true edge, which is what
+ * spec03 means by "left/right: 18px (the inner padding)... full market width": the two turn out
+ * to be the same coordinates, because the market sits that same distance in already.
+ */
+.action-dock {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 18px; /* specs/03's own inset, matching the narrow baize's inner padding */
+  z-index: 2;
+  height: 94px;
+}
+
+/*
+ * specs/03: the rows above the dock get extra bottom padding (18 + 94 + 12) so they re-centre
+ * in the remaining space instead of the dock overlapping the bottom row. This has to live on
+ * `.board-center` - the `container-type: size` element `.tier-stack`'s own `--row-h` formula
+ * below measures against (`100cqh`) - rather than on `.tier-stack` itself: a container query's
+ * `cqh` is the *container's* content-box height (its own padding already excluded), so padding
+ * added anywhere else never reaches that measurement and the rows would overflow into the
+ * reserved space instead of shrinking to leave it empty (the dock's own `position: absolute`
+ * exempts it from needing any of this - it just sits in the padding area `.board-center` now
+ * reserves).
+ */
+.board-center--docked {
+  padding-bottom: calc(94px + 1.125rem + 0.75rem);
 }
 
 .tier-stack {
@@ -291,7 +403,7 @@ button {
   /* Only matters when the width budget binds below - see --card-h. In the ordinary
      height-bound case the three rows already sum to exactly 100cqh and this is a no-op. */
   justify-content: center;
-  gap: 0.5rem;
+  gap: var(--row-gap, 0.5rem);
   /*
    * A card's height is capped by whichever budget is tighter: the vertical room three rows
    * actually have, or the horizontal room five cards in a row actually have, converted to a
@@ -300,15 +412,15 @@ button {
    * hits the width budget instead. `.dev-card`'s old `height: 100%` only ever answered the
    * height question, which is what let the market run wider than its own column.
    */
-  --row-h: calc((100cqh - 1rem) / 3);
-  --card-w-budget: calc((100cqw - 2rem) / 5);
+  --row-h: calc((100cqh - 2 * var(--row-gap, 0.5rem)) / 3);
+  --card-w-budget: calc((100cqw - 4 * var(--tier-gap, 0.5rem)) / 5);
   --card-h: min(var(--row-h), calc(var(--card-w-budget) * 10 / 7));
 }
 
 .tier-row {
   flex: 0 0 auto;
   display: flex;
-  gap: 0.5rem;
+  gap: var(--tier-gap, 0.5rem);
   justify-content: center;
   align-items: center;
 }
@@ -551,18 +663,17 @@ button {
 }
 
 /*
- * Tablet and phone get their own worked layouts in a later pass; this is a holding line so
- * four stacked regions do not silently lose the fourth to an `auto minmax(0,1fr) auto`
- * template sized for three. Single column, one row per region.
+ * Tablet and phone get their own worked layouts in a later pass (specs/04-05); this is a
+ * holding line so the rail and the baize panel do not silently lose a row to an
+ * `auto minmax(0,1fr)` template sized for two. Single column, rail on top (it carries the
+ * header - Leave / room code / round / chat / menu - which has to stay the first thing on
+ * screen even though the single-column fallback would otherwise put it last, after the baize).
  */
 @media (max-width: 1023px) {
   .board-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
   }
-  /* The rail now carries the header (Leave / room code / round / chat / menu), which has to
-     stay the first thing on screen even though the single-column fallback would otherwise put
-     it last, after the market and nobles. */
   .board-rail {
     order: -1;
   }

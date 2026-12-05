@@ -1,8 +1,6 @@
 import type { ThemePack } from "@splendor/art";
-import type { GemColor } from "@splendor/engine";
+import type { ReactNode } from "react";
 import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
-import { ActionCard, type SelectedCardActions } from "../ActionPrompt.js";
-import type { TurnPrompt } from "../../lib/turnPrompt.js";
 import { OpponentSeat } from "./OpponentSeat.js";
 import { RailHeader } from "./RailHeader.js";
 import { YourSeat } from "./YourSeat.js";
@@ -11,6 +9,12 @@ import { YourSeat } from "./YourSeat.js";
  * The rail: your own header, every opponent, your own seat, and the action panel - everything
  * that used to be assembled directly in `Board.tsx`'s JSX, pulled out so that file doesn't also
  * have to carry the rail's own growing internal structure.
+ *
+ * The action panel itself is built by `Board.tsx`, not here (`actionPanel`, a plain node) -
+ * below 1600px wide, on your own turn, specs/03 moves that same panel into a dock inside the
+ * baize instead of the rail, which only `Board.tsx` is positioned to decide (it already computes
+ * the viewport breakpoint and whose turn it is for other reasons). Passing `null` is how it
+ * tells this component "the dock has it this time."
  */
 export function PlayerRail({
   view,
@@ -25,13 +29,7 @@ export function PlayerRail({
   buyableReservedIds,
   selectedReservedId,
   onSelectReserved,
-  prompt,
-  selected,
-  draft,
-  onClearDraft,
-  canPass,
-  onPass,
-  disabled,
+  actionPanel,
 }: {
   readonly view: PlayerView;
   readonly theme: ThemePack;
@@ -45,13 +43,7 @@ export function PlayerRail({
   readonly buyableReservedIds: ReadonlySet<string>;
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
-  readonly prompt: TurnPrompt;
-  readonly selected: SelectedCardActions | null;
-  readonly draft: readonly GemColor[];
-  readonly onClearDraft: () => void;
-  readonly canPass: boolean;
-  readonly onPass: () => void;
-  readonly disabled: boolean;
+  readonly actionPanel: ReactNode;
 }) {
   return (
     <aside className="board-rail flex min-h-0 flex-col gap-2">
@@ -115,16 +107,7 @@ export function PlayerRail({
         </div>
       )}
 
-      <ActionCard
-        theme={theme}
-        prompt={prompt}
-        selected={selected}
-        draft={draft}
-        onClearDraft={onClearDraft}
-        canPass={canPass}
-        onPass={onPass}
-        disabled={disabled}
-      />
+      {actionPanel}
     </aside>
   );
 }

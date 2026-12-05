@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
 import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
+import { useMediaQuery } from "../lib/hooks.js";
 import { composePayment, describePayment, paymentChoices } from "../lib/payment.js";
 import type { ChatLine, GameStore } from "../lib/store.js";
 import {
@@ -25,7 +26,7 @@ import {
   describeTurn,
   missingGems,
 } from "../lib/turnPrompt.js";
-import type { SelectedCardActions } from "./ActionPrompt.js";
+import { ActionCard, type SelectedCardActions } from "./ActionPrompt.js";
 import { CardBack, DevCard, EmptySlot } from "./DevCard.js";
 import { FlightLayer, useFlights } from "./FlightLayer.js";
 import { DiscardPanel } from "./DiscardPanel.js";
@@ -102,6 +103,13 @@ export function Board({
   const isMyTurn = view.active === view.seat;
   const canAct = isMyTurn && view.phase === "awaitingAction" && !pendingAction;
   const me = view.players[view.seat];
+
+  // specs/03: below 1600px wide, on your own turn, the action panel moves from the rail into a
+  // dock inside the baize - a render at 1366 showed the rail copy overflowing the screen. Off
+  // your own turn it stays in the rail at every width (spec02): the waiting guidance panel is
+  // short enough there to never be the overflow risk the confirm/payment panel is.
+  const narrowRail = useMediaQuery("(max-width: 1599px)");
+  const docked = isMyTurn && narrowRail;
 
   // A selection only makes sense during your own turn; drop it when the turn moves on so the
   // action bar can't offer a stale card.
@@ -268,6 +276,19 @@ export function Board({
     names,
   );
 
+  const actionPanel = (
+    <ActionCard
+      theme={theme}
+      prompt={prompt}
+      selected={buildSelectedActions()}
+      draft={draft}
+      onClearDraft={() => setDraft([])}
+      canPass={canAct && legal.canPass}
+      onPass={() => store.submitAction({ type: "pass" })}
+      disabled={pendingAction}
+    />
+  );
+
   const emptyTokens: TokenCount = { diamond: 0, sapphire: 0, emerald: 0, ruby: 0, onyx: 0, gold: 0 };
 
   // Built once and placed in exactly one of two parents, so no anchor is ever claimed twice.
@@ -323,16 +344,19 @@ export function Board({
       <AnchorProvider value={registry}>
         {/* -------------------------------------------------------------- board */}
         <div className="board-grid">
-          {/* The bank: a vertical pile of tokens, on its own now that nobles have their own
-              column rather than sharing a top strip with it. */}
-          <aside className="board-bank flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
-            <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
-          </aside>
+          {/* The baize: the raised felt panel framing the bank, the market and the nobles
+              together (specs/01), rather than the three of them sitting on bare walnut. */}
+          <div className="board-baize">
+            {/* The bank: a vertical pile of tokens, on its own now that nobles have their own
+                column rather than sharing a top strip with it. */}
+            <aside className="board-bank flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
+              <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
+            </aside>
 
-          {/* tiers - the market, on baize */}
-          <main className="board-center">
-            <div className="tier-stack">
-              {([3, 2, 1] as const).map((tier) => (
+            {/* tiers - the market */}
+            <main className={`board-center ${docked ? "board-center--docked" : ""}`}>
+              <div className="tier-stack">
+                {([3, 2, 1] as const).map((tier) => (
                 <div key={tier} className="tier-row">
                   <CardBack
                     theme={theme}
@@ -365,16 +389,21 @@ export function Board({
                   </AnimatePresence>
                 </div>
               ))}
-            </div>
-          </main>
+              </div>
 
-          {/* Nobles: their own column between the market and the player rail, not a top
-              strip - matching the design, and leaving the market's own row heights alone. */}
-          <aside className="board-nobles flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
-            <span className="ch-label shrink-0 text-[11px] text-[var(--gilt)]">nobles</span>
-            {nobleTiles}
-            {visitedNobleSlots}
-          </aside>
+              {/* specs/03: below 1600px wide, on your own turn, the action panel docks here
+                  instead of living in the rail - see `docked` above. */}
+              {docked && <div className="action-dock">{actionPanel}</div>}
+            </main>
+
+            {/* Nobles: their own column between the market and the player rail, not a top
+                strip - matching the design, and leaving the market's own row heights alone. */}
+            <aside className="board-nobles flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
+              <span className="ch-label shrink-0 text-[11px] text-[var(--gilt)]">nobles</span>
+              {nobleTiles}
+              {visitedNobleSlots}
+            </aside>
+          </div>
 
           {/* The player rail: every seat, you included, each the same component at a
               different density. Rendering your own seat here - and nowhere else - is what
@@ -399,13 +428,7 @@ export function Board({
             onSelectReserved={(cardId: string) => {
               if (canAct) setSelection({ kind: "reserved", cardId });
             }}
-            prompt={prompt}
-            selected={buildSelectedActions()}
-            draft={draft}
-            onClearDraft={() => setDraft([])}
-            canPass={canAct && legal.canPass}
-            onPass={() => store.submitAction({ type: "pass" })}
-            disabled={pendingAction}
+            actionPanel={docked ? null : actionPanel}
           />
         </div>
 
