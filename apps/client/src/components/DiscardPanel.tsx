@@ -1,7 +1,7 @@
 import type { ThemePack } from "@splendor/art";
 import { TOKEN_COLORS, type TokenColor, type TokenCount } from "@splendor/engine";
-import { motion } from "motion/react";
 import { useState } from "react";
+import { DialogShell } from "./DialogShell.js";
 import { GemIcon, GemImage } from "./GemIcon.js";
 
 /** Forces discarding down to the token limit: pick exactly `mustDiscard` tokens, then submit. */
@@ -43,94 +43,93 @@ export function DiscardPanel({
   const returning = TOKEN_COLORS.filter((c) => picked[c] > 0);
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/50 p-4"
+    <DialogShell
+      labelId="discard-title"
+      tone="urgent"
+      header={`Return ${mustDiscard} gem${mustDiscard === 1 ? "" : "s"} to end your turn`}
+      maxWidthClassName="max-w-md"
     >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.92, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.2 }}
-        className="w-full max-w-md overflow-hidden rounded-xl border-2 border-[var(--oxblood)] shadow-2xl"
-      >
-        <div className="ch-label flex items-center gap-1.5 bg-[var(--oxblood)] px-4 py-1.5 text-xs text-[var(--cream)]">
-          <span aria-hidden="true">⚠</span>
-          Return {mustDiscard} gem{mustDiscard === 1 ? "" : "s"} to end your turn
-        </div>
+      <h2 id="discard-title" className="ch-heading mb-1 text-xl text-[var(--ink)]">
+        You hold {held} — the limit is {held - mustDiscard}
+      </h2>
+      <p className="mb-3 text-sm text-[var(--ink)]/70">
+        Choose which gems go back to the bank. This can't be skipped; everyone waits on it.
+      </p>
 
-        <div className="ch-body parchment-surface p-4">
-          <h2 className="ch-heading mb-1 text-xl text-[var(--ink)]">
-            You hold {held} — the limit is {held - mustDiscard}
-          </h2>
-          <p className="mb-3 text-sm text-[var(--ink)]/70">
-            Choose which gems go back to the bank. This can't be skipped; everyone waits on it.
-          </p>
-
-          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {TOKEN_COLORS.filter((c) => tokens[c] > 0).map((c) => (
-              <div
-                key={c}
-                className="flex items-center gap-1.5 rounded-lg border border-[var(--cream-2)] bg-[var(--cream)] px-2 py-1.5"
-              >
-                <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--cream-2)] bg-[var(--parchment)]">
-                  <GemImage theme={theme} color={c} size={22} />
-                  <span className="ch-numeral absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--ink)] text-[9px] text-[var(--cream)]">
-                    {tokens[c]}
-                  </span>
+      {/* specs/10: 3x2, one cell per colour; a cell with a return gets an oxblood tint. The
+          chip shows how many you'd *keep* of that colour (tokens - picked), not the static
+          amount you started with - it's meant to answer "what am I left holding," live. */}
+      <div className="mb-3 grid grid-cols-3 gap-2">
+        {TOKEN_COLORS.filter((c) => tokens[c] > 0).map((c) => {
+          const keeping = tokens[c] - picked[c];
+          return (
+            <div
+              key={c}
+              className={`flex flex-col items-center gap-1 rounded-lg border px-2 py-2 transition ${
+                picked[c] > 0
+                  ? "border-[var(--oxblood)] bg-[var(--oxblood)]/10"
+                  : "border-[var(--cream-2)] bg-[var(--cream)]"
+              }`}
+            >
+              <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--cream-2)] bg-[var(--parchment)]">
+                <GemImage theme={theme} color={c} size={22} />
+                <span className="ch-numeral absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--ink)] text-[9px] text-[var(--cream)]">
+                  {keeping}
                 </span>
+              </span>
+              <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => adjust(c, -1)}
                   disabled={picked[c] === 0}
-                  className="h-6 w-6 shrink-0 rounded bg-[var(--parchment)] font-bold text-[var(--ink)] hover:brightness-95 disabled:opacity-40"
+                  aria-label={`Keep one more ${c}`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[var(--parchment)] text-lg font-bold text-[var(--ink)] hover:brightness-95 disabled:opacity-40"
                 >
                   −
                 </button>
-                <span className="ch-numeral w-4 shrink-0 text-center text-sm text-[var(--ink)]">
-                  {picked[c] > 0 ? picked[c] : "○"}
-                </span>
+                <span className="ch-numeral w-5 shrink-0 text-center text-sm text-[var(--ink)]">{picked[c]}</span>
                 <button
                   type="button"
                   onClick={() => adjust(c, 1)}
                   disabled={picked[c] >= tokens[c] || total >= mustDiscard}
-                  className="h-6 w-6 shrink-0 rounded bg-[var(--parchment)] font-bold text-[var(--ink)] hover:brightness-95 disabled:opacity-40"
+                  aria-label={`Return one more ${c}`}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-[var(--parchment)] text-lg font-bold text-[var(--ink)] hover:brightness-95 disabled:opacity-40"
                 >
                   +
                 </button>
               </div>
-            ))}
-          </div>
+            </div>
+          );
+        })}
+      </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-[var(--ink)]/70">
-              {returning.length === 0 ? (
-                "Nothing picked yet"
-              ) : (
-                <>
-                  Returning{" "}
-                  {returning.map((c) => (
-                    <span key={c} className="mr-1 inline-flex items-center gap-0.5 font-semibold">
-                      <GemIcon theme={theme} color={c} size={12} />
-                      {picked[c]}
-                    </span>
-                  ))}
-                  · keeping {held - total}
-                </>
-              )}
-            </p>
-            <button
-              type="button"
-              disabled={!ready || disabled}
-              onClick={() => onSubmit(picked)}
-              className="shrink-0 rounded px-4 py-2 text-sm font-bold text-[var(--ink)] disabled:opacity-40"
-              style={{ background: "var(--gilt)" }}
-            >
-              Return {mustDiscard} gem{mustDiscard === 1 ? "" : "s"}
-            </button>
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-[var(--ink)]/70">
+          {returning.length === 0 ? (
+            "Nothing picked yet"
+          ) : (
+            <>
+              Returning{" "}
+              {returning.map((c) => (
+                <span key={c} className="mr-1 inline-flex items-center gap-0.5 font-semibold">
+                  <GemIcon theme={theme} color={c} size={12} />
+                  {picked[c]}
+                </span>
+              ))}
+              · keeping {held - total}
+            </>
+          )}
+        </p>
+        <button
+          type="button"
+          disabled={!ready || disabled}
+          onClick={() => onSubmit(picked)}
+          className="min-h-11 shrink-0 rounded px-4 py-2 text-sm font-bold text-[var(--ink)] disabled:opacity-40"
+          style={{ background: "var(--gilt)" }}
+        >
+          Return {mustDiscard} gem{mustDiscard === 1 ? "" : "s"}
+        </button>
+      </div>
+    </DialogShell>
   );
 }

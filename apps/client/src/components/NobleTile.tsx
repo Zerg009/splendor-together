@@ -19,6 +19,7 @@ export function NobleTile({
   selectable = false,
   compact = false,
   qualified = false,
+  selected = false,
   anchor,
   artUrl,
   onSelect,
@@ -29,6 +30,10 @@ export function NobleTile({
   readonly compact?: boolean;
   /** The viewing player already meets this noble's requirement. */
   readonly qualified?: boolean;
+  /** specs/10's choose-a-noble radiogroup: "selected = gilt double ring + lift." Distinct from
+   *  `qualified` (board-level "you could earn this one") - this is "this is the one `Enter`
+   *  would confirm right now," which only the choice dialog ever has a reason to set. */
+  readonly selected?: boolean;
   /**
    * Flight anchor name, when this tile is the one on the board. Opt-in rather than derived
    * from the noble id, because the same tile also appears in the noble-choice modal - two
@@ -49,18 +54,27 @@ export function NobleTile({
     <Wrapper
       ref={anchorRef}
       onClick={selectable ? onSelect : undefined}
+      {...(selectable ? { role: "radio", "aria-checked": selected, tabIndex: selected ? 0 : -1 } : {})}
       title={`${noble.name} — ${noble.points} prestige`}
       className={`noble-tile relative shrink-0 overflow-hidden rounded-md border-2 text-left transition
         ${compact ? "" : "w-28"}
+        ${selectable ? "cursor-pointer hover:brightness-110" : ""}
         ${
-          selectable
+          selectable && !selected
             ? // specs/08's "choose" state: "dashed gilt outline, pulsing, is a <button>; used
-              // when two qualify." `selectable` has exactly one caller (NobleChoiceModal), so
-              // it can carry this treatment directly rather than a separate prop.
-              "cursor-pointer border-dashed border-[var(--gilt)] outline outline-2 outline-offset-2 outline-[var(--gilt)]/70 [animation:choose_1.8s_ease-in-out_infinite] hover:brightness-110"
+              // when two qualify." Only the *not yet settled-on* candidates pulse - once one is
+              // `selected` it gets its own, steadier treatment below instead.
+              "border-dashed border-[var(--gilt)] outline outline-2 outline-offset-2 outline-[var(--gilt)]/70 [animation:choose_1.8s_ease-in-out_infinite]"
             : ""
         }
-        ${qualified ? "ring-2 ring-[var(--gilt)] shadow-md shadow-[var(--candle)]/35" : ""}`}
+        ${qualified ? "ring-2 ring-[var(--gilt)] shadow-md shadow-[var(--candle)]/35" : ""}
+        ${
+          selected
+            ? // specs/10: "selected = gilt double ring + lift." A ring (gilt) plus an inset
+              // outline (ink) is the same double-rim idea `DevCard`'s own selected state uses.
+              "-translate-y-2 ring-4 ring-[var(--gilt-hi)] outline outline-2 outline-offset-[-6px] outline-[var(--ink)]/70"
+            : ""
+        }`}
       style={{ background: theme.nobleFrame.background, borderColor: theme.nobleFrame.border }}
     >
       {/* object-top: a portrait's subject is its face, and the painting is taller than the
