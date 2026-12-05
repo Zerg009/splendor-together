@@ -217,6 +217,28 @@ export function DevCard({
   );
 }
 
+/**
+ * How many offset sheets show behind the deck's top card (specs/08: ">12 -> 3, 5-12 -> 2,
+ * 1-4 -> 1"), separate from `stackDepth` in TokenBank.tsx - gem piles and card decks don't
+ * share thresholds, and keeping two one-line functions is clearer than one parameterised by a
+ * step table only one caller ever varies.
+ */
+function deckStackDepth(count: number): number {
+  if (count > 12) return 3;
+  if (count >= 5) return 2;
+  if (count >= 1) return 1;
+  return 0;
+}
+
+/** An empty deck: specs/08 "dashed outline, 'Tier I deck empty', not clickable." */
+function EmptyDeck({ label }: { readonly label: string }) {
+  return (
+    <div className="dev-card relative flex flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-white/25 text-center">
+      <span className="ch-label text-[9cqh] leading-tight text-white/60">Tier {label} deck empty</span>
+    </div>
+  );
+}
+
 /** A deck: its back, and the tier as one, two or three dots exactly like the printed deck. */
 export function CardBack({
   theme,
@@ -236,16 +258,42 @@ export function CardBack({
   const frame = theme.tiers[tier];
   const anchorRef = useAnchor(anchors.deck(tier));
   const back = backArtUrl(tier);
+  const depth = deckStackDepth(count);
+
+  if (depth === 0) {
+    return (
+      <div ref={anchorRef}>
+        <EmptyDeck label={frame.label} />
+      </div>
+    );
+  }
+
   return (
-    <div className="dev-card" ref={anchorRef}>
+    <div className="dev-card relative" ref={anchorRef}>
+      {/* The sheets behind the top card - specs/08's "stack of 1-3 sheets... depending on how
+          many cards remain," offset by a constant cqh step so it reads at any card size. */}
+      {Array.from({ length: depth - 1 }, (_, i) => (
+        <span
+          key={i}
+          aria-hidden="true"
+          className="absolute inset-0 rounded-lg border-2"
+          style={{
+            transform: `translate(${(i + 1) * 2.5}cqh, ${(i + 1) * 2.5}cqh)`,
+            background: frame.border,
+            borderColor: frame.border,
+            zIndex: -i - 1,
+          }}
+        />
+      ))}
       <button
         type="button"
         disabled={!interactive}
         onClick={onSelect}
-        aria-label={`Tier ${frame.label} deck, ${count} cards left`}
+        aria-label={`Tier ${frame.label} deck, ${count} cards left. Reserve the top card blind.`}
+        title="Reserve blind · +1 gold"
         className={`relative flex h-full w-full flex-col items-center justify-end overflow-hidden rounded-lg border-2 transition
           ${selected ? "ring-4 ring-amber-400" : ""}
-          ${interactive ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
+          ${interactive ? "cursor-pointer hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none focus-visible:[box-shadow:var(--card-focus)]" : "cursor-default"}`}
         style={{ background: frame.border, borderColor: frame.border }}
       >
         {back !== undefined && <img src={back} alt="" className="absolute inset-0 h-full w-full object-cover" />}

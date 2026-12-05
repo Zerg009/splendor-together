@@ -58,12 +58,13 @@ function ChipBody({
   readonly depth: number;
   readonly shadowTone: string;
 }) {
+  const empty = count <= 0;
   return (
     <>
       <StackShadows depth={depth} tone={shadowTone} />
       <div
         className={`gem-chip relative flex h-full w-full flex-col items-center justify-center gap-[2cqh] rounded-full border-2 bg-[var(--parchment)] transition
-          ${picked > 0 ? "border-[var(--gilt)] ring-2 ring-[var(--gilt)]/70" : "border-[var(--cream-2)]"}`}
+          ${picked > 0 ? "border-[var(--gilt)] ring-2 ring-[var(--gilt)]/70" : empty ? "border-dashed border-[var(--cream-2)]/60" : "border-[var(--cream-2)]"}`}
       >
         <GemImage theme={theme} color={colour} size="48%" />
         <AnimatePresence mode="wait" initial={false}>
@@ -88,6 +89,23 @@ function ChipBody({
 }
 
 /**
+ * specs/08's "can't add" state wants a tooltip that says why, e.g. "Only 3 left. Taking two of
+ * one colour needs 4." The engine's legal-move lists (`legal.takeTwo`/`legal.takeDifferent`)
+ * already decide the boolean (`clickable`, passed down from Board.tsx's `canClickGem`) - this
+ * derives the human reason for the one case specific enough to name precisely, and falls back
+ * to a general explanation rather than inventing a false specific for the rest (e.g. a third
+ * colour that doesn't extend the current draft to a legal combination).
+ */
+function whyNot(count: number, picked: number, draftLength: number): string | null {
+  if (count <= 0) return "None left.";
+  if (draftLength === 1 && picked === 0 && count < 4) {
+    return `Only ${count} left. Taking two of one colour needs ${4}.`;
+  }
+  if (draftLength > 0) return "Would make an invalid take - choose up to 3 different colours or 2 of one.";
+  return null;
+}
+
+/**
  * One pile. Its own component so it can claim a flight anchor - tokens taken and tokens
  * returned animate between this pile and a player panel, and a hook cannot live in a `map`.
  *
@@ -101,6 +119,7 @@ function TokenPile({
   colour,
   count,
   picked,
+  draftLength,
   clickable,
   onClick,
 }: {
@@ -108,10 +127,13 @@ function TokenPile({
   readonly colour: GemColor;
   readonly count: number;
   readonly picked: number;
+  readonly draftLength: number;
   readonly clickable: boolean;
   readonly onClick: () => void;
 }) {
   const anchorRef = useAnchor(anchors.bank(colour));
+  const disabled = !clickable && picked === 0;
+  const reason = disabled ? whyNot(count, picked, draftLength) : null;
 
   return (
     <div className="gem-slot">
@@ -120,8 +142,9 @@ function TokenPile({
           ref={anchorRef}
           type="button"
           onClick={onClick}
-          disabled={!clickable && picked === 0}
-          aria-label={`${colour}: ${count} available`}
+          disabled={disabled}
+          aria-label={`${colour}: ${count} available${reason !== null ? `. ${reason}` : ""}`}
+          title={reason ?? undefined}
           className={`relative block h-full w-full rounded-full transition ${clickable ? "hover:scale-105" : ""} disabled:opacity-35`}
         >
           <ChipBody
@@ -186,6 +209,7 @@ export function TokenBank({
           colour={c}
           count={bank[c]}
           picked={draft.filter((d) => d === c).length}
+          draftLength={draft.length}
           clickable={canClick(c)}
           onClick={() => onClick(c)}
         />

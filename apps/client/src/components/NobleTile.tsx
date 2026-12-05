@@ -52,7 +52,14 @@ export function NobleTile({
       title={`${noble.name} — ${noble.points} prestige`}
       className={`noble-tile relative shrink-0 overflow-hidden rounded-md border-2 text-left transition
         ${compact ? "" : "w-28"}
-        ${selectable ? "cursor-pointer hover:brightness-110" : ""}
+        ${
+          selectable
+            ? // specs/08's "choose" state: "dashed gilt outline, pulsing, is a <button>; used
+              // when two qualify." `selectable` has exactly one caller (NobleChoiceModal), so
+              // it can carry this treatment directly rather than a separate prop.
+              "cursor-pointer border-dashed border-[var(--gilt)] outline outline-2 outline-offset-2 outline-[var(--gilt)]/70 [animation:choose_1.8s_ease-in-out_infinite] hover:brightness-110"
+            : ""
+        }
         ${qualified ? "ring-2 ring-[var(--gilt)] shadow-md shadow-[var(--candle)]/35" : ""}`}
       style={{ background: theme.nobleFrame.background, borderColor: theme.nobleFrame.border }}
     >
