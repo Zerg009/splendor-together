@@ -35,6 +35,7 @@ import { NobleChoiceModal } from "./NobleChoiceModal.js";
 import { NobleTile, VisitedNobleSlot } from "./NobleTile.js";
 import { PlayerRail } from "./rail/PlayerRail.js";
 import { SidePanel } from "./SidePanel.js";
+import { TabletBoard } from "./TabletBoard.js";
 import { TokenBank } from "./TokenBank.js";
 
 /** What the player currently has picked out, driving the action bar. */
@@ -104,12 +105,23 @@ export function Board({
   const canAct = isMyTurn && view.phase === "awaitingAction" && !pendingAction;
   const me = view.players[view.seat];
 
+  // specs/04-05's tablet-portrait and phone layouts are their own top-level compositions, not a
+  // CSS reflow of the desktop one (see styles.css's `.tablet-board` comment) - `isTablet` picks
+  // between the two render branches below. Phone doesn't have its own composition yet (next
+  // stage); `isPhone` only exists so `isTablet` can exclude that range once it does, and so
+  // `docked` (next) doesn't accidentally apply inside what will become the phone branch either.
+  const isNarrowOrPhone = useMediaQuery("(max-width: 1023px)");
+  const isPhone = useMediaQuery("(max-width: 767px)");
+  const isTablet = isNarrowOrPhone && !isPhone;
+
   // specs/03: below 1600px wide, on your own turn, the action panel moves from the rail into a
   // dock inside the baize - a render at 1366 showed the rail copy overflowing the screen. Off
   // your own turn it stays in the rail at every width (spec02): the waiting guidance panel is
-  // short enough there to never be the overflow risk the confirm/payment panel is.
+  // short enough there to never be the overflow risk the confirm/payment panel is. Excludes
+  // tablet (and, later, phone): both have their own dedicated place for the action panel, and
+  // `narrowRail`'s own threshold (1599px) already covers their widths too.
   const narrowRail = useMediaQuery("(max-width: 1599px)");
-  const docked = isMyTurn && narrowRail;
+  const docked = isMyTurn && narrowRail && !isTablet;
 
   // A selection only makes sense during your own turn; drop it when the turn moves on so the
   // action bar can't offer a stale card.
@@ -322,6 +334,54 @@ export function Board({
   const registry = useMemo(() => new AnchorRegistry(), []);
   const { flights, retire } = useFlights(view, registry);
 
+  // The market: identical markup in the desktop board-center and the tablet baize (specs/04
+  // puts the same three tier rows under its own bank+nobles top strip). `docked` is already
+  // false whenever `isTablet` is true, so reusing this one node never puts the desktop dock
+  // inside the tablet layout by accident.
+  const marketNode = (
+    <main className={`board-center ${docked ? "board-center--docked" : ""}`}>
+      <div className="tier-stack">
+        {([3, 2, 1] as const).map((tier) => (
+          <div key={tier} className="tier-row">
+            <CardBack
+              theme={theme}
+              tier={tier}
+              count={view.rows[tier].deckCount}
+              interactive={canAct && reservableDeck(tier)}
+              selected={selection?.kind === "deck" && selection.tier === tier}
+              onSelect={() => setSelection({ kind: "deck", tier })}
+            />
+            <AnimatePresence initial={false}>
+              {view.rows[tier].visible.map((cardId, index) => {
+                if (cardId === null) return <EmptySlot key={`empty-${tier}-${index}`} />;
+                const card = cardById(cardId);
+                const buyNow = canAct && buyableVisible(tier, index);
+                const selectable = canAct && (buyNow || reservableVisible(tier, index));
+                return (
+                  <DevCard
+                    key={cardId}
+                    card={card}
+                    theme={theme}
+                    affordance={affordanceFor(card, buyNow)}
+                    selected={selection?.kind === "visible" && selection.cardId === cardId}
+                    interactive={selectable}
+                    shortfall={me !== undefined ? missingGems(card, me) : null}
+                    {...artProp(cardArtUrl(card))}
+                    onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
+                  />
+                );
+              })}
+            </AnimatePresence>
+          </div>
+        ))}
+      </div>
+
+      {/* specs/03: below 1600px wide, on your own turn, the action panel docks here instead of
+          living in the rail - see `docked` above. */}
+      {docked && <div className="action-dock">{actionPanel}</div>}
+    </main>
+  );
+
   return (
     <div
       className="board-screen p-2 sm:p-3"
@@ -343,72 +403,8 @@ export function Board({
     >
       <AnchorProvider value={registry}>
         {/* -------------------------------------------------------------- board */}
-        <div className="board-grid">
-          {/* The baize: the raised felt panel framing the bank, the market and the nobles
-              together (specs/01), rather than the three of them sitting on bare walnut. */}
-          <div className="board-baize">
-            {/* The bank: a vertical pile of tokens, on its own now that nobles have their own
-                column rather than sharing a top strip with it. */}
-            <aside className="board-bank flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
-              <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
-            </aside>
-
-            {/* tiers - the market */}
-            <main className={`board-center ${docked ? "board-center--docked" : ""}`}>
-              <div className="tier-stack">
-                {([3, 2, 1] as const).map((tier) => (
-                <div key={tier} className="tier-row">
-                  <CardBack
-                    theme={theme}
-                    tier={tier}
-                    count={view.rows[tier].deckCount}
-                    interactive={canAct && reservableDeck(tier)}
-                    selected={selection?.kind === "deck" && selection.tier === tier}
-                    onSelect={() => setSelection({ kind: "deck", tier })}
-                  />
-                  <AnimatePresence initial={false}>
-                    {view.rows[tier].visible.map((cardId, index) => {
-                      if (cardId === null) return <EmptySlot key={`empty-${tier}-${index}`} />;
-                      const card = cardById(cardId);
-                      const buyNow = canAct && buyableVisible(tier, index);
-                      const selectable = canAct && (buyNow || reservableVisible(tier, index));
-                      return (
-                        <DevCard
-                          key={cardId}
-                          card={card}
-                          theme={theme}
-                          affordance={affordanceFor(card, buyNow)}
-                          selected={selection?.kind === "visible" && selection.cardId === cardId}
-                          interactive={selectable}
-                          shortfall={me !== undefined ? missingGems(card, me) : null}
-                          {...artProp(cardArtUrl(card))}
-                          onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
-                        />
-                      );
-                    })}
-                  </AnimatePresence>
-                </div>
-              ))}
-              </div>
-
-              {/* specs/03: below 1600px wide, on your own turn, the action panel docks here
-                  instead of living in the rail - see `docked` above. */}
-              {docked && <div className="action-dock">{actionPanel}</div>}
-            </main>
-
-            {/* Nobles: their own column between the market and the player rail, not a top
-                strip - matching the design, and leaving the market's own row heights alone. */}
-            <aside className="board-nobles flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
-              <span className="ch-label shrink-0 text-[11px] text-[var(--gilt)]">nobles</span>
-              {nobleTiles}
-              {visitedNobleSlots}
-            </aside>
-          </div>
-
-          {/* The player rail: every seat, you included, each the same component at a
-              different density. Rendering your own seat here - and nowhere else - is what
-              keeps every flight anchor claimed exactly once. */}
-          <PlayerRail
+        {isTablet ? (
+          <TabletBoard
             view={view}
             theme={theme}
             names={names}
@@ -423,14 +419,69 @@ export function Board({
               setPanelOpen(true);
             }}
             onOpenMenu={() => setPanelOpen(true)}
+            bank={view.bank}
+            draft={draft}
+            canClickGem={canClickGem}
+            onClickGem={clickGem}
+            nobleTiles={nobleTiles}
+            visitedNobleSlots={visitedNobleSlots}
+            marketNode={marketNode}
+            actionPanel={actionPanel}
             buyableReservedIds={buyableReservedIds}
             selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
             onSelectReserved={(cardId: string) => {
               if (canAct) setSelection({ kind: "reserved", cardId });
             }}
-            actionPanel={docked ? null : actionPanel}
           />
-        </div>
+        ) : (
+          <div className="board-grid">
+            {/* The baize: the raised felt panel framing the bank, the market and the nobles
+                together (specs/01), rather than the three of them sitting on bare walnut. */}
+            <div className="board-baize">
+              {/* The bank: a vertical pile of tokens, on its own now that nobles have their own
+                  column rather than sharing a top strip with it. */}
+              <aside className="board-bank flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
+                <TokenBank theme={theme} bank={view.bank} draft={draft} canClick={canClickGem} onClick={clickGem} />
+              </aside>
+
+              {marketNode}
+
+              {/* Nobles: their own column between the market and the player rail, not a top
+                  strip - matching the design, and leaving the market's own row heights alone. */}
+              <aside className="board-nobles flex min-h-0 flex-col items-center gap-2 overflow-y-auto">
+                <span className="ch-label shrink-0 text-[11px] text-[var(--gilt)]">nobles</span>
+                {nobleTiles}
+                {visitedNobleSlots}
+              </aside>
+            </div>
+
+            {/* The player rail: every seat, you included, each the same component at a
+                different density. Rendering your own seat here - and nowhere else - is what
+                keeps every flight anchor claimed exactly once. */}
+            <PlayerRail
+              view={view}
+              theme={theme}
+              names={names}
+              me={me}
+              roomCode={roomCode}
+              unreadChat={unreadChat}
+              onLeave={() => {
+                if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
+              }}
+              onOpenChat={() => {
+                setSideTab("chat");
+                setPanelOpen(true);
+              }}
+              onOpenMenu={() => setPanelOpen(true)}
+              buyableReservedIds={buyableReservedIds}
+              selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
+              onSelectReserved={(cardId: string) => {
+                if (canAct) setSelection({ kind: "reserved", cardId });
+              }}
+              actionPanel={docked ? null : actionPanel}
+            />
+          </div>
+        )}
 
         <SidePanel
           open={panelOpen}

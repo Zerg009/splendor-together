@@ -193,15 +193,26 @@ export function TokenBank({
   draft,
   canClick,
   onClick,
+  orientation = "column",
 }: {
   readonly theme: ThemePack;
   readonly bank: TokenCount;
   readonly draft: readonly GemColor[];
   readonly canClick: (colour: GemColor) => boolean;
   readonly onClick: (colour: GemColor) => void;
+  /** specs/04-05: tablet and phone put the bank in a horizontal top strip rather than the
+   *  desktop's vertical column to its own left of the market. Each `TokenPile`/`GoldPile`
+   *  already sizes itself from whatever its own flex slot gives it either way - only the
+   *  wrapper's own flex direction (and which axis therefore gets a fixed size) changes. */
+  readonly orientation?: "column" | "row";
 }) {
+  const row = orientation === "row";
   return (
-    <div className="flex h-full w-full shrink-0 flex-col items-stretch gap-1.5 rounded-lg bg-[var(--ink)]/70 px-2 py-3">
+    <div
+      className={`flex shrink-0 items-stretch gap-1.5 rounded-lg bg-[var(--ink)]/70 ${
+        row ? "h-full w-full flex-row px-3 py-2" : "h-full w-full flex-col px-2 py-3"
+      }`}
+    >
       {GEM_COLORS.map((c) => (
         <TokenPile
           key={c}

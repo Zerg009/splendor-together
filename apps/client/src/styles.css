@@ -663,11 +663,10 @@ button {
 }
 
 /*
- * Tablet and phone get their own worked layouts in a later pass (specs/04-05); this is a
- * holding line so the rail and the baize panel do not silently lose a row to an
- * `auto minmax(0,1fr)` template sized for two. Single column, rail on top (it carries the
- * header - Leave / room code / round / chat / menu - which has to stay the first thing on
- * screen even though the single-column fallback would otherwise put it last, after the baize).
+ * Phone gets its own worked layout in the next pass (specs/05); this is a holding line, now
+ * only reachable there - tablet width (768-1023px) renders `.tablet-board` instead of
+ * `.board-grid` at all (`Board.tsx`'s `isTablet` branch), so this rule only still fires for
+ * true phone widths below, where `.board-grid` is still what's mounted.
  */
 @media (max-width: 1023px) {
   .board-grid {
@@ -699,6 +698,93 @@ button {
   .dev-card {
     height: 150px;
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Tablet portrait board, specs/04. A single column, nothing scrolls: header, a 2-column
+   opponents grid, the baize (bank+nobles as a top strip, then the market), then your seat
+   and the action panel side by side at the bottom. Rendered as its own top-level tree
+   (`.tablet-board`, from `TabletBoard.tsx`) rather than a reflow of the desktop `.board-grid` -
+   the spec's vertical order interleaves pieces (header, opponents, baize, seat+action) that
+   live in two different desktop containers (the rail aside and the baize panel), which plain
+   CSS `order` can't interleave across two separate flex/grid parents.
+   --------------------------------------------------------------------------- */
+
+.tablet-board {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem; /* 12px, specs/04 */
+  padding: 1rem; /* 16px, specs/04 */
+}
+
+.tablet-opponents {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.tablet-baize {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 14px;
+  background: var(--surface-baize, var(--baize));
+  box-shadow: var(--baize-edge);
+}
+
+.tablet-baize-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+/* Bank and nobles both run horizontally here instead of the desktop's vertical column/stack -
+   `TokenBank`'s own `orientation="row"` handles the bank side; nobles just need each tile
+   boxed at a fixed size (`.noble-tile`'s own `width: 100%` otherwise has nothing to resolve
+   against in a row, where a flex item's default basis comes from content, not the column
+   width a vertical stack would give it for free). */
+.tablet-bank-strip {
+  flex: 0 0 auto;
+  width: 13rem;
+  height: 3.75rem; /* 60px: fits the 44px token plus the strip's own breathing room */
+}
+
+.tablet-nobles-strip {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 0.625rem;
+  overflow-x: auto;
+}
+
+.noble-slot {
+  flex: 0 0 5.25rem; /* 84px, specs/04 */
+  aspect-ratio: 1;
+}
+
+.tablet-seat-row {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.tablet-seat-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.tablet-action-col {
+  flex: 0 0 270px; /* specs/04's own fix for a 300px column overlapping the reserved slots */
+  min-width: 0;
 }
 
 /* ---------------------------------------------------------------------------
