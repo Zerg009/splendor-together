@@ -331,6 +331,28 @@ button {
   container-type: size;
 }
 
+/*
+ * Keyboard focus beats every other card state (specs/06: "visible on any painting; same
+ * content as hover"). It has to win over `.dev-card-face`'s own inline `box-shadow` (set per
+ * affordance in DevCard.tsx), which an ordinary stylesheet rule can't - hence `!important`
+ * here rather than another inline style, which would need to know about focus itself.
+ */
+.dev-card-face:focus-visible {
+  box-shadow: var(--card-focus) !important;
+}
+
+/*
+ * The header band, specs/06: height .19 of the card, opaque parchment gradient, 1px bottom
+ * hairline. `cqh` here is the card's own height (card-level `container-type: size`, see
+ * `.dev-card` above) - same unit `.card-points`'s numeral already sizes from.
+ */
+.card-header-band {
+  height: 19cqh;
+  flex: 0 0 auto;
+  background: linear-gradient(180deg, #faf4e6 0%, #ece0c4 100%);
+  border-bottom: 1px solid rgba(122, 90, 34, 0.65);
+}
+
 .card-points {
   font-size: 15cqh;
   line-height: 1;

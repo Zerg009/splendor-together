@@ -1,6 +1,7 @@
 import type { ThemePack } from "@splendor/art";
 import { GEM_COLORS, type Card as EngineCard, type Tier } from "@splendor/engine";
 import { motion } from "motion/react";
+import type { CSSProperties } from "react";
 import { useAnchor } from "../lib/anchors.js";
 import { backArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
@@ -19,13 +20,24 @@ export type { CardAffordance };
  * opacity reads as "roughly the same card" from across the table - the design instead puts the
  * afford-signal on a seal badge (see `Seal` below) and reserves the rim/glow/lift for "buyable
  * now", so "affordable, not your turn" can stay visually quiet on purpose.
+ *
+ * The box-shadow/transform pairs are the handoff's own `--card-buy`/`--card-selected` tokens
+ * (specs/06), used literally rather than approximated with Tailwind ring utilities - those
+ * compose a single flat ring, while the tokens are each a layered composite (rim + glow +
+ * drop shadow) that a `ring-*` class can't reproduce.
+ *
+ * `CARD_RIM` is the card's own stock edge (specs/06: "inset 2px cream + 1px dark edge, so
+ * cards separate on the baize like card stock") - present in every state, not an affordance
+ * signal, so it's prepended to whichever state shadow applies rather than switched on its own.
+ * It replaces the old per-tier `border-2` (`frame.border`): the handoff doesn't vary this rim by
+ * tier, and tier is already legible from row position and the deck's own pips (specs/08).
  */
-function ringFor(affordance: CardAffordance, selected: boolean): string {
-  if (selected) {
-    return "ring-4 ring-[var(--gilt)] shadow-xl shadow-[var(--candle)]/50 outline outline-2 outline-offset-[-6px] outline-[var(--ink)]/70 -translate-y-2";
-  }
-  if (affordance === "buyable") return "ring-2 ring-[var(--gilt)] shadow-lg shadow-[var(--candle)]/45 -translate-y-[3px]";
-  return "";
+const CARD_RIM = "inset 0 0 0 2px #efe2c2, inset 0 0 0 3px rgba(0,0,0,.45)";
+
+function stateStyle(affordance: CardAffordance, selected: boolean): CSSProperties {
+  if (selected) return { boxShadow: `${CARD_RIM}, var(--card-selected)`, transform: "var(--lift-selected)" };
+  if (affordance === "buyable") return { boxShadow: `${CARD_RIM}, var(--card-buy)`, transform: "var(--lift-buy)" };
+  return { boxShadow: `${CARD_RIM}, var(--card-neutral)` };
 }
 
 /**
@@ -110,6 +122,11 @@ export function DevCard({
   const anchorRef = useAnchor(registerAnchor ? anchors.card(card.id) : undefined);
   const hasArt = artUrl !== undefined;
   const costs = GEM_COLORS.filter((c) => card.cost[c] > 0);
+  /* specs/06 -> Semantics: "Tier II card, 2 prestige, diamond bonus, costs ruby 5, onyx 3". */
+  const costLabel = costs.map((c) => `${c} ${card.cost[c]}`).join(", ");
+  const accessibleName =
+    `Tier ${frame.label} card, ${card.points} prestige, ${card.bonus} bonus` +
+    (costLabel.length > 0 ? `, costs ${costLabel}` : "");
 
   return (
     // No `layout` animation here on purpose: it fights the percentage-height + aspect-ratio
@@ -132,25 +149,23 @@ export function DevCard({
         type="button"
         disabled={!interactive}
         onClick={onSelect}
-        aria-label={`Tier ${frame.label} ${card.bonus} card, ${card.points} points`}
-        className={`relative flex h-full w-full flex-col overflow-hidden rounded-lg border-2 text-left transition
-          ${ringFor(affordance, selected)}
-          ${
-            interactive
-              ? "hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--cream)]"
-              : "cursor-default"
-          }`}
-        style={{ background: theme.cardFace, borderColor: frame.border }}
+        aria-label={accessibleName}
+        aria-disabled={affordance === "unaffordable" && !selected ? true : undefined}
+        aria-pressed={selected}
+        className={`dev-card-face relative flex h-full w-full flex-col overflow-hidden rounded-lg text-left transition
+          ${interactive ? "hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none" : "cursor-default"}`}
+        style={{ background: theme.cardFace, ...stateStyle(affordance, selected) }}
       >
         {/* The illustration, full bleed behind everything. Dimming an illustrated card is a
             desaturate rather than an overlay: a scrim is invisible over a dark painting,
-            whereas draining the colour out of it is unmistakable at any card size. */}
+            whereas draining the colour out of it is unmistakable at any card size. The exact
+            filter is specs/06's own `--dim-art` token. */}
         {hasArt && (
           <img
             src={artUrl}
             alt=""
-            className={`absolute inset-0 h-full w-full object-cover transition
-              ${dimmed ? "grayscale-[0.85] brightness-[0.6]" : ""}`}
+            className="absolute inset-0 h-full w-full object-cover transition"
+            style={dimmed ? { filter: "var(--dim-art)" } : undefined}
           />
         )}
 
@@ -165,7 +180,7 @@ export function DevCard({
           so legibility stops depending on what was generated. The old floating numeral had
           measured 2.80:1 over a pale limestone scene.
         */}
-        <div className="card-points relative z-[1] flex items-center justify-between gap-[2cqh] bg-[var(--parchment)]/90 px-[5cqh] py-[2cqh]">
+        <div className="card-header-band card-points relative z-[1] flex items-center justify-between gap-[2cqh] px-[5cqh]">
           <span className="ch-numeral text-[var(--ink)]">{card.points > 0 ? card.points : ""}</span>
           {/* 1.45em, not 1.15em. The box was already most of the header band, but the
               stone inside it is letterboxed by `object-contain` and carries a small margin
