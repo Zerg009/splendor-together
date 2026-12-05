@@ -481,6 +481,7 @@ export function Board({
             nobleTiles={nobleTiles}
             visitedNobleSlots={visitedNobleSlots}
             tierSections={tierSections}
+            prompt={prompt}
             actionPanel={actionPanel}
             buyableReservedIds={buyableReservedIds}
             selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}

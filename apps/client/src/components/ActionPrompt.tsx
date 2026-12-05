@@ -5,10 +5,17 @@ import type { PaymentBreakdown, PaymentChoice } from "../lib/payment.js";
 import type { Shortfall, TurnPrompt } from "../lib/turnPrompt.js";
 import { GemIcon } from "./GemIcon.js";
 
+/*
+ * This banner predates "The Counting House" vocabulary - it sat unused until `PhoneBoard.tsx`
+ * picked it up for the sticky top-of-screen status strip a player asked for, which is the first
+ * time anyone actually saw its old generic Tailwind colours (emerald for "yours", amber for
+ * "urgent") next to the rest of the app's candle/oxblood/smoke palette. Matched to `CARD_TONE`
+ * (ActionCard, below) rather than invented fresh, so the two agree on what each tone means.
+ */
 const TONE_STYLES: Record<TurnPrompt["tone"], string> = {
-  idle: "bg-black/30 text-white/80",
-  yours: "bg-emerald-600/90 text-white",
-  urgent: "bg-amber-500/95 text-stone-900",
+  idle: "bg-[var(--smoke)]/90 text-[var(--ink)]",
+  yours: "bg-[var(--candle)] text-[var(--ink)]",
+  urgent: "bg-[var(--oxblood)] text-[var(--cream)]",
 };
 
 /** The one-line "here is what you can do" banner, built from legal actions only. */

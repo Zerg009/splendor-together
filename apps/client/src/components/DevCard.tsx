@@ -359,10 +359,10 @@ export function DeckButton({
         ${interactive ? "cursor-pointer hover:brightness-110" : "cursor-default opacity-80"}`}
       style={{ background: frame.border, borderColor: frame.border }}
     >
-      <span className="relative block h-9 w-6 shrink-0 overflow-hidden rounded">
+      <span className="relative block h-11 w-8 shrink-0 overflow-hidden rounded">
         {back !== undefined && <img src={back} alt="" className="absolute inset-0 h-full w-full object-cover" />}
       </span>
-      <span className="ch-body text-xs text-white/90">
+      <span className="ch-body text-sm text-white/90">
         {count} in deck · <span className="font-semibold">reserve blind</span>
       </span>
     </button>

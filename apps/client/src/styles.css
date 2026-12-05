@@ -768,8 +768,15 @@ button {
   overflow-x: auto;
 }
 
+/*
+ * 96px, not the spec's literal 80px: specs/05 names 80px noble tiles as a known problem on its
+ * own ("still stack chips over the portrait"), and a real player independently found them too
+ * small in play. `.phone-nobles-row`'s own `overflow-x: auto` is the safety net if four at this
+ * width ever don't all fit a narrow phone at once - scrolling slightly to see the rest is a
+ * smaller cost than every noble being hard to read.
+ */
 .phone-noble-slot {
-  flex: 0 0 5rem; /* 80px, specs/05 */
+  flex: 0 0 6rem;
   aspect-ratio: 1;
 }
 
@@ -777,6 +784,19 @@ button {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.phone-tier-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.phone-tier-pip {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--gilt-hi, var(--gilt));
 }
 
 .phone-card-row {

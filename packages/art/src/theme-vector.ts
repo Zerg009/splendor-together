@@ -19,19 +19,17 @@ function regularPolygon(sides: number, rotationDeg: number): string {
   return `M${points[0]} L${points.slice(1).join(" L")} Z`;
 }
 
-function star(outer: number, inner: number, points: number, rotationDeg: number): string {
-  const cx = 12;
-  const cy = 12;
-  const verts: string[] = [];
-  for (let i = 0; i < points * 2; i++) {
-    const r = i % 2 === 0 ? outer : inner;
-    const angle = ((180 / points) * i + rotationDeg) * (Math.PI / 180);
-    const x = cx + r * Math.cos(angle);
-    const y = cy + r * Math.sin(angle);
-    verts.push(`${x.toFixed(2)} ${y.toFixed(2)}`);
-  }
-  return `M${verts[0]} L${verts.slice(1).join(" L")} Z`;
-}
+/**
+ * An irregular rounded lump, hand-tuned on the same 24x24 viewBox rather than generated from a
+ * formula like the other five - gold is the one gem whose real-world shape (DESIGN.md's shape
+ * grammar: "gold = nugget") is itself irregular, so it's also the one silhouette here that
+ * isn't a regular polygon. Previously a star, which a player reported as genuinely confusing in
+ * play ("idk which is which and the gold is star for some reason") - a star reads as a rating
+ * or a favourite, not a lump of a precious metal.
+ */
+const NUGGET_PATH =
+  "M5.5 13.2 C4.6 10.4 6.1 7.4 9 6.1 C11.3 5.1 14.1 5 16.6 6.3 C19.4 7.8 20.4 10.9 19.1 13.8" +
+  " C17.9 16.5 14.9 18.6 11.8 18.2 C8.5 17.8 6.5 16.1 5.5 13.2 Z";
 
 const GEMS: Record<string, GemVisual> = {
   diamond: { fill: "#f8fafc", accent: "#64748b", shapeName: "rhombus", path: regularPolygon(4, -90) },
@@ -39,7 +37,7 @@ const GEMS: Record<string, GemVisual> = {
   emerald: { fill: "#16a34a", accent: "#14532d", shapeName: "pentagon", path: regularPolygon(5, -90) },
   ruby: { fill: "#dc2626", accent: "#7f1d1d", shapeName: "circle", path: regularPolygon(24, 0) },
   onyx: { fill: "#27272a", accent: "#a1a1aa", shapeName: "hexagon", path: regularPolygon(6, -90) },
-  gold: { fill: "#eab308", accent: "#78350f", shapeName: "star", path: star(10, 4, 5, -90) },
+  gold: { fill: "#eab308", accent: "#78350f", shapeName: "nugget", path: NUGGET_PATH },
 };
 
 /**

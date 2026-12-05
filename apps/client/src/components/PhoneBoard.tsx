@@ -2,7 +2,9 @@ import type { ThemePack } from "@splendor/art";
 import type { GemColor, Tier } from "@splendor/engine";
 import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
 import type { ReactNode } from "react";
+import type { TurnPrompt } from "../lib/turnPrompt.js";
 import { seatColour } from "../lib/seatColour.js";
+import { ActionPrompt } from "./ActionPrompt.js";
 import { RailHeader } from "./rail/RailHeader.js";
 import { SeatAvatar } from "./rail/SeatPieces.js";
 import { YourSeat } from "./rail/YourSeat.js";
@@ -19,8 +21,21 @@ function OpponentChip({ player, name, isActive }: { readonly player: RedactedPla
       }`}
     >
       <SeatAvatar name={name} colour={seatColour(player.seat)} />
-      <span className="ch-body truncate text-xs font-semibold text-white/90">{name}</span>
-      <span className="ch-numeral text-xs text-white/70">{player.points}</span>
+      <span className="ch-body truncate text-sm font-semibold text-white/90">{name}</span>
+      <span className="ch-numeral text-sm text-white/70">{player.points}</span>
+    </div>
+  );
+}
+
+/** Pips + "Tier III/II/I" label above each deck button - specs/05 asks for this; Stage 5b
+ *  missed it entirely (only the deck button and card row were built). */
+function TierHead({ tier, label }: { readonly tier: Tier; readonly label: string }) {
+  return (
+    <div className="phone-tier-head">
+      {Array.from({ length: tier }, (_, i) => (
+        <span key={i} aria-hidden="true" className="phone-tier-pip" />
+      ))}
+      <span className="ch-label text-xs text-white/70">Tier {label}</span>
     </div>
   );
 }
@@ -52,6 +67,7 @@ export function PhoneBoard({
   nobleTiles,
   visitedNobleSlots,
   tierSections,
+  prompt,
   actionPanel,
   buyableReservedIds,
   selectedReservedId,
@@ -73,6 +89,11 @@ export function PhoneBoard({
   readonly nobleTiles: readonly ReactNode[];
   readonly visitedNobleSlots: readonly ReactNode[];
   readonly tierSections: readonly { readonly tier: Tier; readonly deck: ReactNode; readonly cards: ReactNode }[];
+  /** For the sticky top banner only - specs/05 doesn't call for this (it wasn't there to find
+   *  a problem with yet), but a real player found the turn/waiting status "hardly visible" at
+   *  the bottom and asked for it up front instead. The bottom dock keeps the full `actionPanel`
+   *  (actual controls); this is just the one-line status, always visible without scrolling. */
+  readonly prompt: TurnPrompt;
   readonly actionPanel: ReactNode;
   readonly buyableReservedIds: ReadonlySet<string>;
   readonly selectedReservedId: string | null;
@@ -97,6 +118,7 @@ export function PhoneBoard({
               <OpponentChip key={p.seat} player={p} name={names[p.seat] ?? `Seat ${p.seat}`} isActive={p.seat === view.active} />
             ))}
         </div>
+        <ActionPrompt prompt={prompt} />
       </div>
 
       <div className="phone-baize">
@@ -115,6 +137,7 @@ export function PhoneBoard({
 
         {tierSections.map(({ tier, deck, cards }) => (
           <div key={tier} className="phone-tier-section">
+            <TierHead tier={tier} label={theme.tiers[tier].label} />
             {deck}
             <div className="phone-card-row">{cards}</div>
           </div>
