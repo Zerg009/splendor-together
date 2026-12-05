@@ -28,14 +28,16 @@ function ColorCount({
   readonly count: number;
   readonly round: boolean;
 }) {
-  const shapeClass = round ? "h-[15px] w-[15px] rounded-full" : "h-[17px] w-[12px] rounded-[2px]";
+  // Scaled 1.5x from the first pass (15px / 17x12) - a user found this ledger still too small
+  // to fit the room the rail column actually gives it.
+  const shapeClass = round ? "h-[23px] w-[23px] rounded-full" : "h-[26px] w-[18px] rounded-[3px]";
   if (count <= 0) {
     return <span aria-hidden="true" className={`block border border-dashed border-[var(--ink)]/30 ${shapeClass}`} />;
   }
   const ink = color === "diamond" || color === "gold" ? "var(--ink)" : "#ffffff";
   return (
     <span
-      className={`ch-numeral flex items-center justify-center text-[10px] leading-none ${shapeClass}`}
+      className={`ch-numeral flex items-center justify-center text-[15px] leading-none ${shapeClass}`}
       style={{ background: theme.gems[color].fill, color: ink }}
     >
       {count}
@@ -71,13 +73,13 @@ export function GemLedger({
           every chip below - the chips themselves carry colour and shape, not a label. */}
       <div className="grid grid-cols-6 items-center justify-items-center gap-1" aria-hidden="true">
         {TOKEN_COLORS.map((c) => (
-          <GemIcon key={c} theme={theme} color={c} size={11} />
+          <GemIcon key={c} theme={theme} color={c} size={16} />
         ))}
       </div>
       <div ref={tableauRef} className="grid grid-cols-6 items-center justify-items-center gap-1">
         {TOKEN_COLORS.map((c) =>
           c === "gold" ? (
-            <span key={c} aria-hidden="true" className="block h-[17px] w-[12px]" />
+            <span key={c} aria-hidden="true" className="block h-[26px] w-[18px]" />
           ) : (
             <ColorCount key={c} theme={theme} color={c} count={player.bonuses[c]} round={false} />
           ),

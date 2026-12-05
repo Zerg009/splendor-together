@@ -377,15 +377,22 @@ export function EmptySlot() {
 /** A reserved card belonging to another seat: face down, tier shown as dots, identity secret. */
 export function HiddenReservedCard({ theme, tier }: { readonly theme: ThemePack; readonly tier: Tier }) {
   const frame = theme.tiers[tier];
+  const back = backArtUrl(tier);
   return (
     <div
-      className="flex h-10 w-7 shrink-0 items-center justify-center gap-0.5 rounded border"
+      className="relative flex h-10 w-7 shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded border"
       style={{ background: frame.border, borderColor: frame.border }}
       title={`Tier ${frame.label} card, reserved`}
     >
-      {Array.from({ length: tier }, (_, i) => (
-        <span key={i} className="block h-1 w-1 rounded-full bg-white/90" />
-      ))}
+      {/* The real deck-back art, same as `CardBack`/`DeckButton` use - a user asked for this
+          to read as "the tier's own deck," not an abstract colour block with dots. */}
+      {back !== undefined && <img src={back} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
+      <div className="relative z-[1] flex gap-0.5">
+        {Array.from({ length: tier }, (_, i) => (
+          <span key={i} className="block h-1 w-1 rounded-full bg-white/90" />
+        ))}
+      </div>
     </div>
   );
 }

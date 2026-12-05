@@ -314,20 +314,16 @@ export function YourSeat({
           </span>
         )}
       </div>
-      <div ref={tokensAnchor} className="flex items-center justify-between gap-2">
+      {/* A user found the old layout (a small gem image and an even smaller number both
+          crammed inside the same circle) "weird" and asked for the gem to fill the circle, with
+          the count sitting beside it instead of squeezed in underneath. */}
+      <div ref={tokensAnchor} className="flex items-center justify-between gap-1">
         {TOKEN_COLORS.map((c) => (
-          <span
-            key={c}
-            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--cream-2)]/40 bg-black/15 shadow-inner"
-          >
-            {player.tokens[c] > 0 ? (
-              <span className="flex flex-col items-center leading-none">
-                <GemImage theme={theme} color={c} size={30} />
-                <span className="ch-numeral text-sm text-[var(--cream)]">{player.tokens[c]}</span>
-              </span>
-            ) : (
-              <EmptyCell round size={40} />
-            )}
+          <span key={c} className="flex shrink-0 items-center gap-1">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--cream-2)]/40 bg-black/15 shadow-inner">
+              {player.tokens[c] > 0 ? <GemImage theme={theme} color={c} size={48} /> : <EmptyCell round size={40} />}
+            </span>
+            {player.tokens[c] > 0 && <span className="ch-numeral text-lg text-[var(--cream)]">{player.tokens[c]}</span>}
           </span>
         ))}
       </div>
