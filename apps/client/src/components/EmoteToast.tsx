@@ -29,10 +29,10 @@ export function EmoteToast({ emote, names }: { readonly emote: EmoteEvent | null
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.9 }}
             transition={{ duration: 0.2 }}
-            className="flex items-center gap-1.5 rounded-full bg-black/80 px-4 py-2 text-white shadow-lg"
+            className="flex items-center gap-2 rounded-full border border-dashed border-[var(--gilt-hi)]/70 bg-black/80 px-4 py-2 text-white shadow-lg"
           >
             <span className="text-xs font-semibold text-white/80">{names[visible.seat] ?? `Seat ${visible.seat}`}</span>
-            <span className="text-xl leading-none">{visible.emote}</span>
+            <span className="ch-label text-xs text-[var(--gilt-hi)]">{visible.emote}</span>
           </motion.div>
         )}
       </AnimatePresence>

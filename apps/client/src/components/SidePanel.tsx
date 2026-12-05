@@ -1,3 +1,4 @@
+import type { ThemePack } from "@splendor/art";
 import type { RedactedLogEntry } from "@splendor/protocol";
 import { AnimatePresence, motion } from "motion/react";
 import type { ChatLine } from "../lib/store.js";
@@ -14,6 +15,7 @@ import { GameLog } from "./GameLog.js";
  * component needing to know anything about unread counts.
  */
 export function SidePanel({
+  theme,
   open,
   onClose,
   tab,
@@ -25,6 +27,7 @@ export function SidePanel({
   onSendChat,
   onSendEmote,
 }: {
+  readonly theme: ThemePack;
   readonly open: boolean;
   readonly onClose: () => void;
   readonly tab: "log" | "chat";
@@ -56,17 +59,18 @@ export function SidePanel({
             // handling on this element was otherwise winning the cascade and leaving it
             // `position: relative`, collapsing the drawer to its content size in the document
             // flow instead of a full-height panel pinned to the right edge.
-            style={{ position: "fixed" }}
-            className="inset-y-0 right-0 z-40 flex w-full max-w-sm flex-col bg-[#102a1c] shadow-2xl"
+            style={{ position: "fixed", width: 400 }}
+            className="parchment-surface inset-y-0 right-0 z-40 flex max-w-full flex-col shadow-2xl"
           >
-            <div className="flex items-center gap-1 border-b border-white/10 p-2">
+            <div className="flex items-center gap-1 border-b border-[var(--ink)]/15 p-2">
+              <span className="ch-heading flex-1 px-2 text-sm text-[var(--ink)]">Log &amp; chat</span>
               {(["log", "chat"] as const).map((t) => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => onTabChange(t)}
-                  className={`flex-1 rounded px-3 py-1.5 text-sm font-semibold capitalize transition ${
-                    tab === t ? "bg-white/15 text-white" : "text-white/50 hover:text-white/80"
+                  className={`rounded px-3 py-1.5 text-xs font-semibold capitalize transition ${
+                    tab === t ? "bg-[var(--gilt)] text-[var(--ink)]" : "text-[var(--ink)]/50 hover:text-[var(--ink)]/80"
                   }`}
                 >
                   {t === "log" ? "Game log" : "Chat"}
@@ -76,7 +80,7 @@ export function SidePanel({
                 type="button"
                 onClick={onClose}
                 aria-label="Close panel"
-                className="rounded px-2 py-1.5 text-sm font-semibold text-white/60 hover:text-white"
+                className="rounded px-2 py-1.5 text-sm font-semibold text-[var(--ink)]/60 hover:text-[var(--ink)]"
               >
                 &times;
               </button>
@@ -84,7 +88,7 @@ export function SidePanel({
 
             <div className="min-h-0 flex-1 p-2">
               {tab === "log" ? (
-                <GameLog log={log} names={names} className="h-full" />
+                <GameLog theme={theme} log={log} names={names} className="h-full" />
               ) : (
                 <ChatBox chat={chat} mySeat={mySeat} onSend={onSendChat} onEmote={onSendEmote} className="h-full" />
               )}

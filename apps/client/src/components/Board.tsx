@@ -539,6 +539,7 @@ export function Board({
         )}
 
         <SidePanel
+          theme={theme}
           open={panelOpen}
           onClose={() => setPanelOpen(false)}
           tab={sideTab}
