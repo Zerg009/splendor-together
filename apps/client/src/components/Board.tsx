@@ -26,7 +26,7 @@ import {
   describeTurn,
   missingGems,
 } from "../lib/turnPrompt.js";
-import { ActionCard, type SelectedCardActions } from "./ActionPrompt.js";
+import { ActionCard, ActionPrompt, type SelectedCardActions } from "./ActionPrompt.js";
 import { CardBack, DeckButton, DevCard, EmptySlot } from "./DevCard.js";
 import { FlightLayer, useFlights } from "./FlightLayer.js";
 import { DiscardPanel } from "./DiscardPanel.js";
@@ -427,6 +427,27 @@ export function Board({
       }
     >
       <AnchorProvider value={registry}>
+        {/* A user asked for whose-turn-it-is to be visible "without having to look at the
+            rail" - the rail's own copy of this same `prompt` is still the one place with full
+            detail (the bullet list, the Pass button), this is purely a duplicate glance-check.
+            Desktop only (phone/tablet each already put turn status in their own sticky top
+            bar); floats above the baize rather than taking a layout slot, so it never pushes
+            board content down the one time a headline runs long. */}
+        {!isTablet && !isPhone && (
+          // Inline `position`/`zIndex` rather than the Tailwind `fixed`/`z-40` classes:
+          // `.board-screen > *` (above) sets every one of this element's direct children to
+          // `position: relative; z-index: 1` - a plain class has the same specificity as that
+          // rule and loses once Tailwind's utility layer isn't the one that happens to come
+          // last in the compiled stylesheet, silently turning "float above everything" back
+          // into "sit inline at the top of the document, tied in stacking order with
+          // `.board-grid` and painted first since it comes first in the DOM." Inline styles
+          // always win regardless of layer order.
+          <div className="pointer-events-none inset-x-0 top-3 flex justify-center" style={{ position: "fixed", zIndex: 40 }}>
+            <div className="pointer-events-auto drop-shadow-lg">
+              <ActionPrompt prompt={prompt} />
+            </div>
+          </div>
+        )}
         {/* -------------------------------------------------------------- board */}
         {isTablet ? (
           <TabletBoard
