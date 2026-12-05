@@ -4,7 +4,7 @@ import type { RedactedPlayer } from "@splendor/protocol";
 import { useState } from "react";
 import { useAnchor } from "../../lib/anchors.js";
 import { cardArtUrl } from "../../lib/artPack.js";
-import { BAR_H, BAR_W, columnHeight, groupByBonus, stripForColumn } from "../../lib/bonusColumns.js";
+import { BAR_H, BAR_W, columnHeight, columnsForBonus, groupByBonus, stripForColumn } from "../../lib/bonusColumns.js";
 import { anchors } from "../../lib/flight.js";
 import { DevCard } from "../DevCard.js";
 import { GemIcon, GemImage } from "../GemIcon.js";
@@ -98,26 +98,40 @@ function ReservedSlots({
   );
 }
 
-/** One bonus colour's column: an icon-and-count header, then a fan of owned cards (or a dashed
- *  placeholder when you own none of that colour), hovering or focusing one for the full card. */
+/**
+ * One column of up to `CARDS_PER_COLUMN` owned cards, optionally with the icon-and-count header
+ * above it - specs/09's header is "above each group," i.e. once per colour, not once per column,
+ * so a colour's second and later (overflow) columns pass `showHeader={false}` and get a blank
+ * spacer instead, to stay aligned with the columns that do have one.
+ */
 function BonusColumn({
   theme,
   colour,
   cards,
+  totalCount,
+  showHeader,
   onHover,
 }: {
   readonly theme: ThemePack;
   readonly colour: (typeof GEM_COLORS)[number];
   readonly cards: readonly Card[];
+  /** The colour's *total* across every column, not just this one - specs/09: "the number every
+   *  price is compared against," which has to be the whole bonus, not one column's slice of it. */
+  readonly totalCount: number;
+  readonly showHeader: boolean;
   readonly onHover: (cardId: string | null) => void;
 }) {
   const strip = stripForColumn(cards.length);
   return (
     <div className="flex flex-col items-center gap-0.5">
-      <div className="flex items-center gap-0.5">
-        <GemIcon theme={theme} color={colour} size={11} />
-        <span className="ch-numeral text-[10px] text-[var(--cream)]">{cards.length}</span>
-      </div>
+      {showHeader ? (
+        <div className="flex items-center gap-0.5">
+          <GemIcon theme={theme} color={colour} size={11} />
+          <span className="ch-numeral text-[10px] text-[var(--cream)]">{totalCount}</span>
+        </div>
+      ) : (
+        <div aria-hidden="true" className="h-[11px]" />
+      )}
       {cards.length === 0 ? (
         <span
           aria-hidden="true"
@@ -147,10 +161,11 @@ function BonusColumn({
 }
 
 /**
- * Your bonuses, as five fixed columns (one per gem colour) of the cards that earned them, rather
- * than the old fan that spilled a colour into a second column once it passed seven cards - the
- * design's columns are a fixed part of the layout, so a colour that reaches eighteen cards has
- * nowhere to spill into and has to fit in the one column it's given instead.
+ * Your bonuses, one group per gem colour, each a column of up to `CARDS_PER_COLUMN` cards that
+ * adds a sibling column to its right once a colour grows past that (specs/09) - 18 sapphire
+ * (every sapphire-bonus card in the game) becomes 3 columns, not one column squeezed illegibly
+ * tight. `overflow-x-auto` on the row is the fallback for the (rare - it needs two colours both
+ * several columns deep) case where every group's columns together don't fit the rail's width.
  *
  * `tableauRef` is claimed by the parent `YourSeat`, on this always-mounted row - the same anchor
  * used to be claimed a second time, unconditionally, right here, which is what let it race
@@ -170,10 +185,28 @@ function BonusColumns({
   const byColour = groupByBonus(owned);
 
   return (
-    <div ref={tableauRef} className="relative flex items-start justify-between gap-1.5">
-      {GEM_COLORS.map((colour) => (
-        <BonusColumn key={colour} theme={theme} colour={colour} cards={byColour.get(colour) ?? []} onHover={setPreview} />
-      ))}
+    <div ref={tableauRef} className="relative flex items-start justify-between gap-1.5 overflow-x-auto">
+      {GEM_COLORS.map((colour) => {
+        const cards = byColour.get(colour) ?? [];
+        const columns = columnsForBonus(cards);
+        return (
+          // A tighter gap within one colour's own overflow columns than between different
+          // colours, so the group still reads as one thing even once it spills past one column.
+          <div key={colour} className="flex items-start gap-0.5">
+            {columns.map((column, i) => (
+              <BonusColumn
+                key={i}
+                theme={theme}
+                colour={colour}
+                cards={column}
+                totalCount={cards.length}
+                showHeader={i === 0}
+                onHover={setPreview}
+              />
+            ))}
+          </div>
+        );
+      })}
 
       {preview !== null && (
         <div className="reserved-preview pointer-events-none absolute bottom-0 right-full z-30 mr-2">
@@ -262,9 +295,24 @@ export function YourSeat({
 
       <div className="flex items-center justify-between border-t border-[var(--cream)]/20 pt-2">
         <span className="ch-label text-[10px] text-[var(--cream)]/60">gems in hand</span>
-        <span className="ch-numeral text-xs text-[var(--cream)]/80">
-          {heldTokens} / {maxTokens}
-        </span>
+        {/* specs/09: plain below the limit, a gilt "at the limit" pill at exactly `maxTokens`,
+            an oxblood "return N" pill over it - the limit is a discard trigger, not just a
+            count, so the state it's in is worth a stronger signal than the bare number once
+            it's no longer just informational. */}
+        {heldTokens > maxTokens ? (
+          <span className="ch-numeral flex items-center gap-1 rounded-full bg-[var(--oxblood)] px-2 py-0.5 text-[11px] text-[var(--cream)]">
+            <span aria-hidden="true">⚠</span>
+            {heldTokens} / {maxTokens} · return {heldTokens - maxTokens}
+          </span>
+        ) : heldTokens === maxTokens ? (
+          <span className="ch-numeral rounded-full bg-[var(--gilt)] px-2 py-0.5 text-[11px] text-[var(--ink)]">
+            {heldTokens} / {maxTokens} · at the limit
+          </span>
+        ) : (
+          <span className="ch-numeral text-xs text-[var(--cream)]/80">
+            {heldTokens} / {maxTokens}
+          </span>
+        )}
       </div>
       <div ref={tokensAnchor} className="flex items-center justify-between gap-2">
         {TOKEN_COLORS.map((c) => (
