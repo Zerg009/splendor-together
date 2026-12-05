@@ -323,7 +323,14 @@ export function YourSeat({
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--cream-2)]/40 bg-black/15 shadow-inner">
               {player.tokens[c] > 0 ? <GemImage theme={theme} color={c} size={48} /> : <EmptyCell round size={40} />}
             </span>
-            {player.tokens[c] > 0 && <span className="ch-numeral text-lg text-[var(--cream)]">{player.tokens[c]}</span>}
+            {player.tokens[c] > 0 && (
+              // A badge - cream background, gilt ring - not bare text, per the reference
+              // image's own poker-chip count badge, just moved beside the gem instead of
+              // overlapping its corner.
+              <span className="ch-numeral flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-[var(--gilt)] bg-[var(--parchment)] text-sm text-[var(--ink)]">
+                {player.tokens[c]}
+              </span>
+            )}
           </span>
         ))}
       </div>
