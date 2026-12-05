@@ -20,10 +20,15 @@ function artProp(url: string | undefined): { readonly artUrl?: string } {
 }
 
 /**
- * Your reserved cards as `maxReserved` fixed slots side by side - filled ones a real face,
- * empty ones a dashed placeholder - rather than the old overlapping stack. A card is still small
- * enough here that the slice visible doesn't say much, so hovering or focusing a filled slot
- * still shows the whole card at full size, the same affordance the old stack had.
+ * Your reserved cards as `maxReserved` slots side by side, each stretched to share the row's
+ * full width evenly (`flex-1` plus the card's own 7:10 ratio deriving height from that) rather
+ * than a small fixed size - a user found the old fixed `BAR_W` (the same compact size the owned-
+ * card bonus strips use, tuned for density since up to 18 of those can stack in one column) left
+ * most of the row's own width empty, when reserved cards - capped at `maxReserved`, so there's
+ * no density problem to solve here - can simply be as large as the row lets them be. Filled ones
+ * a real face, empty ones a dashed placeholder, same as before. A card is still small enough
+ * here that the slice visible doesn't say much, so hovering or focusing a filled slot still
+ * shows the whole card at full size, the same affordance the old stack had.
  *
  * `reserveRef` is claimed by the parent `YourSeat`. This row is always mounted at `maxReserved`
  * slots regardless of how many are actually filled, so the anchor always has a real, non-zero
@@ -50,7 +55,7 @@ function ReservedSlots({
   const mine = player.reserved.flatMap((r) => (r.hidden ? [] : [r.cardId]));
 
   return (
-    <div ref={reserveRef} className="relative flex gap-1.5">
+    <div ref={reserveRef} className="relative flex w-full gap-1.5">
       {Array.from({ length: maxReserved }, (_, i) => {
         const cardId = mine[i];
         if (cardId === undefined) {
@@ -58,16 +63,16 @@ function ReservedSlots({
             <span
               key={`empty-${i}`}
               aria-hidden="true"
-              className="block shrink-0 rounded border border-dashed border-[var(--cream)]/30"
-              style={{ width: BAR_W, height: BAR_H }}
+              className="block flex-1 rounded border border-dashed border-[var(--cream)]/30"
+              style={{ aspectRatio: "7 / 10" }}
             />
           );
         }
         return (
           <div
             key={cardId}
-            className="shrink-0"
-            style={{ width: BAR_W, height: BAR_H }}
+            className="flex-1"
+            style={{ aspectRatio: "7 / 10" }}
             onMouseEnter={() => setPreview(cardId)}
             onMouseLeave={() => setPreview((c) => (c === cardId ? null : c))}
             onFocus={() => setPreview(cardId)}
@@ -266,8 +271,8 @@ export function YourSeat({
         isActive ? "leather-panel--active" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           <ProgressRing value={player.points} target={targetPoints} />
           <div className="flex flex-col gap-0.5">
             <span className="ch-heading text-base text-[var(--cream)]">
@@ -280,7 +285,10 @@ export function YourSeat({
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-0.5">
+        {/* `flex-1` - without it this column only ever claimed as much width as its own
+            content needed, leaving most of the row empty once the reserved cards below
+            stopped being a small fixed size and started sizing from the room they're given. */}
+        <div className="flex flex-1 flex-col items-end gap-0.5">
           <span className="ch-label text-[10px] text-[var(--cream)]/60">
             reserved {player.reserved.length} / {maxReserved}
           </span>
