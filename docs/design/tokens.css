@@ -1,0 +1,79 @@
+/* The Counting House — design tokens for the Splendor fan clone.
+   Source of truth: DESIGN.md. Values are taken from the mockup generator, not guessed.
+   Drop into the app's global stylesheet; reference with var(--…). */
+
+/* Fonts: Google Fonts, or self-host the same weights (see DESIGN.md → Type). */
+@import url('https://fonts.googleapis.com/css2?family=Alegreya:wght@500;700;800;900&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,400;1,500&family=Alegreya+Sans+SC:wght@500;700;800&display=swap');
+
+:root {
+  /* ink & paper */
+  --ink: #2a1b10;            /* text on parchment            12.3:1 on --parchment-lo */
+  --ink-2: #5a4430;          /* secondary on parchment        6.7:1 */
+  --parchment-hi: #f5ecd6;
+  --parchment: #f1e6cc;
+  --parchment-lo: #ecdcb8;
+  --cream: #f3e7c9;          /* text on walnut / leather     13.4:1 on walnut */
+  --cream-2: #cdb68e;        /* secondary on walnut           8.4:1 ; 5.0:1 on baize */
+  --smoke: #d6c7a6;          /* "waiting" band */
+
+  /* signal colours */
+  --gilt: #c9a14a;           /* hairlines, rims */
+  --gilt-hi: #f0cf75;        /* "you can act" · selection */
+  --gilt-dk: #7a5a22;
+  --candle: #f2b84b;         /* your turn */
+  --oxblood: #7e231b;        /* urgent · blocks the game */
+
+  /* gems: fill / dark edge / highlight. Silhouette is the primary identifier, colour is secondary. */
+  --gem-diamond: #f3eee2;  --gem-diamond-dk: #8c8478;  --gem-diamond-hi: #ffffff;
+  --gem-sapphire: #1d4a98; --gem-sapphire-dk: #0c2556; --gem-sapphire-hi: #3d74c9;
+  --gem-emerald: #146c42;  --gem-emerald-dk: #0a3f26;  --gem-emerald-hi: #2a9a62;
+  --gem-ruby: #a01a33;     --gem-ruby-dk: #5c0a1a;     --gem-ruby-hi: #cf3b56;
+  --gem-onyx: #2b2623;     --gem-onyx-dk: #0b0908;     --gem-onyx-hi: #5a524c;
+  --gem-gold: #d4a02c;     --gem-gold-dk: #6e4a0e;     --gem-gold-hi: #f2cf6e;
+  /* text ON a gem-coloured pill: white, except diamond and gold which take --ink */
+  --on-gem: #ffffff;  --on-gem-diamond: var(--ink);  --on-gem-gold: var(--ink);
+
+  /* surfaces */
+  --surface-walnut: radial-gradient(ellipse 95% 85% at 38% 42%, #4b2c19 0%, #2f1a10 52%, #160b06 100%);
+  --surface-baize:  radial-gradient(ellipse 72% 70% at 48% 46%, #2f5f47 0%, #234b38 48%, #163424 100%);
+  --surface-leather: radial-gradient(ellipse 120% 90% at 25% 10%, #5b2b1d 0%, #3d1c13 55%, #2a120b 100%);
+  --surface-parchment: linear-gradient(180deg, #f5ecd6 0%, #ecdcb8 100%);
+  --baize-edge: 0 0 0 2px #9c7a34, 0 0 0 7px #3b2215, 0 0 0 8px rgba(0,0,0,.55), 0 26px 50px rgba(0,0,0,.6), inset 0 0 90px rgba(0,0,0,.5);
+  --leather-edge: 0 0 0 1px #140805, inset 0 0 0 6px #3d1c13, inset 0 0 0 7px rgba(201,161,74,.75), 0 12px 26px rgba(0,0,0,.55);
+  --parchment-edge: 0 0 0 1px rgba(122,90,34,.6), inset 0 0 0 3px rgba(255,250,236,.45), 0 8px 18px rgba(0,0,0,.45);
+
+  /* card state shadows (see specs/06) */
+  --card-neutral: 0 2px 3px rgba(0,0,0,.45), 0 7px 16px rgba(0,0,0,.28);
+  --card-buy: 0 0 0 2px #f0cf75, 0 0 18px 3px rgba(242,184,75,.55), 0 10px 18px rgba(0,0,0,.45);
+  --card-selected: 0 0 0 3px #f6da86, 0 0 0 6px #2a1b10, 0 0 28px 8px rgba(242,184,75,.6), 0 18px 30px rgba(0,0,0,.6);
+  --card-focus: 0 0 0 3px #1a120c, 0 0 0 6px #fffaf0, 0 7px 16px rgba(0,0,0,.35);
+  --lift-buy: translateY(-3px);  --lift-selected: translateY(-8px);
+  --dim-art: grayscale(.92) brightness(.48) contrast(.9);
+
+  /* type */
+  --font-display: 'Alegreya', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-caps: 'Alegreya Sans SC', 'Alegreya Sans', 'Segoe UI', system-ui, sans-serif;
+
+  /* shape */
+  --card-ratio: 1.4;            /* height = width × 1.4 */
+  --radius-card: 0.055;         /* × card width, min 4px */
+  --touch-min: 44px;
+}
+
+/* motion — see specs/11 */
+@keyframes candle {
+  0%, 100% { box-shadow: 0 0 0 2px #f0cf75, 0 0 18px 2px rgba(242,184,75,.45), 0 10px 22px rgba(0,0,0,.5); }
+  50%      { box-shadow: 0 0 0 2px #f6dc92, 0 0 30px 6px rgba(242,184,75,.7),  0 10px 22px rgba(0,0,0,.5); }
+}
+@keyframes urgent {
+  0%, 100% { box-shadow: 0 0 0 2px #f0cf75, 0 0 0 5px rgba(126,35,27,0),   0 10px 22px rgba(0,0,0,.5); }
+  50%      { box-shadow: 0 0 0 2px #f0cf75, 0 0 0 7px rgba(200,60,45,.45), 0 10px 22px rgba(0,0,0,.5); }
+}
+@keyframes choose {
+  0%, 100% { outline-color: rgba(240,207,117,.95); }
+  50%      { outline-color: rgba(240,207,117,.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
