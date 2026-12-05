@@ -122,6 +122,24 @@
     box-shadow: 0 0 0 2px #f6dc92, 0 0 30px 6px rgba(242, 184, 75, 0.7), 0 10px 22px rgba(0, 0, 0, 0.5);
   }
 }
+
+/*
+ * A brighter, wider bloom than the generic `candle` keyframe above - a user compared the live
+ * rail against specs/08's own reference image ("THEIR TURN - CANDLE PULSE") and the opponent
+ * panel's glow was barely visible by comparison. Kept separate from `candle` rather than just
+ * turning that one up: `ActionCard` also uses `candle` for its "yours" tone, which is already a
+ * solid amber-filled header - stacking this much extra bloom on top of an already-bright fill
+ * risked looking blown out there in a way it doesn't on a parchment panel sitting on dark rail.
+ */
+@keyframes opponent-candle {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px #f0cf75, 0 0 36px 9px rgba(242, 184, 75, 0.65), 0 10px 22px rgba(0, 0, 0, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 3px #f6dc92, 0 0 58px 16px rgba(242, 184, 75, 0.92), 0 10px 22px rgba(0, 0, 0, 0.5);
+  }
+}
 @keyframes urgent {
   0%,
   100% {

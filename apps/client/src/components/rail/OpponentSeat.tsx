@@ -1,13 +1,15 @@
 import type { ThemePack } from "@splendor/art";
+import { cardById } from "@splendor/engine";
 import type { RedactedLogEntry, RedactedPlayer } from "@splendor/protocol";
 import { useAnchor } from "../../lib/anchors.js";
 import { anchors } from "../../lib/flight.js";
 import { gemsForAction, lastActionFor } from "../../lib/lastTurn.js";
 import { describeAction } from "../../lib/logPhrases.js";
 import { seatColour } from "../../lib/seatColour.js";
+import { HiddenReservedCard } from "../DevCard.js";
 import { GemIcon } from "../GemIcon.js";
 import { GemLedger } from "./GemLedger.js";
-import { CardsNobleLine, PrestigeNumeral, ReservedMarks, SeatAvatar } from "./SeatPieces.js";
+import { CardsNobleLine, PrestigeNumeral, SeatAvatar } from "./SeatPieces.js";
 
 /**
  * One opponent's seat in the rail: prestige, identity, a one-line summary and the gem ledger
@@ -43,9 +45,10 @@ export function OpponentSeat({
     <div
       className={`player-seat parchment-surface flex flex-col gap-1.5 rounded-lg border-2 p-2 transition ${
         isActive
-          ? // specs/11: active player pulse, candle, 2.4s loop (keyframe from styles.css's
-            // Stage 1 token merge - unused there until now).
-            "border-[var(--candle)] [animation:candle_2.4s_ease-in-out_infinite]"
+          ? // specs/11: active player pulse, candle, 2.4s loop. A user compared this against
+            // specs/08's own reference image and found it too dim, hence the separate, brighter
+            // `opponent-candle` keyframe rather than the shared `candle` one `ActionCard` uses.
+            "border-[var(--candle)] [animation:opponent-candle_2.4s_ease-in-out_infinite]"
           : "border-[var(--cream-2)]/70"
       }`}
     >
@@ -58,12 +61,19 @@ export function OpponentSeat({
             <span className="ch-body truncate text-xs font-semibold text-[var(--ink)]">{name}</span>
           </div>
           <CardsNobleLine cards={player.purchased.length} nobles={player.nobles.length} />
-          {/* The flight target for this seat's reserves. An opponent's reserved card is secret,
-              so there is nothing to draw here beyond the count - but a `reserve` log entry
-              still names this seat, and the flight needs somewhere on screen to land. */}
-          <span ref={reserveAnchor}>
-            <ReservedMarks count={player.reserved.length} />
-          </span>
+          {/* specs/08: "reserved + tiny tier-marked card backs (identity secret)" - was a bare
+              count (`ReservedMarks`), which named how many without saying anything else. Each
+              reserve the server sends for another seat is hidden (`{hidden:true, tier}`); the
+              `hidden:false` branch only exists so this also renders correctly if it's ever
+              reused somewhere identity isn't secret, falling back to the card's own tier. */}
+          {player.reserved.length > 0 && (
+            <div ref={reserveAnchor} className="flex items-center gap-1">
+              <span className="ch-label text-[9px] text-[var(--ink)]/60">reserved</span>
+              {player.reserved.map((r, i) => (
+                <HiddenReservedCard key={i} theme={theme} tier={r.hidden ? r.tier : cardById(r.cardId).tier} />
+              ))}
+            </div>
+          )}
         </div>
 
         <GemLedger player={player} theme={theme} tokensRef={tokensAnchor} tableauRef={tableauAnchor} />
