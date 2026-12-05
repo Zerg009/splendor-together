@@ -142,7 +142,12 @@ export function DevCard({
       initial={{ rotateY: 90, opacity: 0, scale: 0.94 }}
       animate={{ rotateY: 0, opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.88, transition: { duration: 0.14 } }}
-      transition={{ duration: 0.34, ease: "easeOut" }}
+      // specs/11: "replacement flips in - 420ms" (was 340ms). The spec's own 200ms-into-the-
+      // flight start offset isn't applied: every DevCard mount plays this flip, including the
+      // very first board render, where a flat 200ms delay would just be 200ms of looking at an
+      // empty market for no benefit - and this component has no way yet to tell "a refill" apart
+      // from "the board just mounted."
+      transition={{ duration: 0.42, ease: "easeOut" }}
       className={`dev-card relative ${interactive ? "cursor-pointer" : ""}`}
     >
       <button

@@ -6,7 +6,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import type { AnchorRegistry, Spot } from "../lib/anchors.js";
 import { cardArtUrl } from "../lib/artPack.js";
 import {
-  FLIGHT_SECONDS,
+  REDUCED_MOTION_DURATION,
   type Flight,
   type FlightBody,
   type FlightScene,
@@ -51,7 +51,7 @@ function bodySize(body: FlightBody, from: Spot): { readonly w: number; readonly 
   };
 }
 
-function resolve(flight: Flight, registry: AnchorRegistry): ResolvedFlight | null {
+function resolve(flight: Flight, registry: AnchorRegistry, reduced: boolean): ResolvedFlight | null {
   // Origin comes from the snapshot (where it was *before* this update), destination from the
   // live element. Each falls back to the other, which covers a card that is still mid-exit.
   const origin = registry.past(flight.from) ?? registry.live(flight.from);
@@ -60,6 +60,18 @@ function resolve(flight: Flight, registry: AnchorRegistry): ResolvedFlight | nul
 
   const distance = Math.hypot(target.x - origin.x, target.y - origin.y);
   if (distance < 16) return null; // same place - a flight here would just be a flicker
+
+  // specs/11: "every flight becomes a ~150ms crossfade at the destination" under reduced
+  // motion - no travel, no arc, just the body appearing where it ends up.
+  if (reduced) {
+    return {
+      ...flight,
+      duration: REDUCED_MOTION_DURATION,
+      origin: target,
+      size: bodySize(flight.body, target),
+      keyframes: { x: [target.x, target.x], y: [target.y, target.y], opacity: [0, 1], scale: [1, 1] },
+    };
+  }
 
   // Arc the mid-point upward, so a token lobs across the table rather than sliding over it.
   const lift = -flight.arc * distance;
@@ -117,7 +129,11 @@ export function useFlights(
     const range = pendingRange(seenRef.current, view.log.length);
     const before = rowsRef.current;
 
-    if (range !== null && before !== null && !prefersReducedMotion()) {
+    // Still planned under reduced motion, just resolved differently (a crossfade at the
+    // destination, `resolve`'s `reduced` branch) rather than skipped outright - skipping
+    // entirely would mean nothing at all marks the change, which specs/11 doesn't ask for.
+    if (range !== null && before !== null) {
+      const reduced = prefersReducedMotion();
       const scene: FlightScene = { before, after: view.rows };
       const planned: Flight[] = [];
       for (let i = range.start; i < range.end; i += 1) {
@@ -126,14 +142,14 @@ export function useFlights(
       }
 
       const resolved = planned.flatMap((f) => {
-        const r = resolve(f, registry);
+        const r = resolve(f, registry, reduced);
         return r === null ? [] : [r];
       });
 
       if (resolved.length > 0) {
         setFlights((current) => [...current, ...resolved]);
         for (const f of resolved) {
-          timersRef.current.push(window.setTimeout(() => retire(f.id), (f.delay + FLIGHT_SECONDS + 0.4) * 1000));
+          timersRef.current.push(window.setTimeout(() => retire(f.id), (f.delay + f.duration + 0.4) * 1000));
         }
       }
     }
@@ -227,7 +243,7 @@ const FlightItem = memo(function FlightItem({
       className="absolute left-0 top-0"
       initial={{ x: origin.x, y: origin.y, opacity: 0, scale: 0.75 }}
       animate={flight.keyframes}
-      transition={{ duration: FLIGHT_SECONDS, delay: flight.delay, ease: "easeInOut" }}
+      transition={{ duration: flight.duration, delay: flight.delay, ease: "easeInOut" }}
       onAnimationComplete={() => onDone(flight.id)}
     >
       <FlightBodyView body={flight.body} theme={theme} />

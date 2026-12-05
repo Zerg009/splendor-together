@@ -231,7 +231,14 @@ export function ActionCard({
   const orOptions = prompt.options.filter((o) => !o.startsWith("buy"));
 
   return (
-    <div className={`action-card parchment-surface ch-body flex flex-col overflow-hidden rounded-lg border-2 shadow-lg ${tone.border}`}>
+    <div
+      className={`action-card parchment-surface ch-body flex flex-col overflow-hidden rounded-lg border-2 shadow-lg ${tone.border}
+        ${
+          // specs/11: active player pulse, candle, 2.4s loop - the turn guidance panel is the
+          // other place specs/07 calls out "your turn" as the candle tone, alongside the rail.
+          prompt.tone === "yours" ? "[animation:candle_2.4s_ease-in-out_infinite]" : ""
+        }`}
+    >
       <div className={`flex items-center justify-between gap-2 px-3 py-1.5 ${tone.bar}`}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.span

@@ -605,13 +605,35 @@ button {
 }
 
 /* The active seat's turn: a warmer glow laid over the same panel, not a different one. */
+/*
+ * specs/11: "active player pulse - candle 2.4s loop." The generic `candle` keyframe (Stage 1)
+ * animates a plain card-shaped box-shadow (ring + glow + drop shadow), which would replace this
+ * panel's own inset double-border rim for the animation's duration rather than pulse alongside
+ * it - so this is its own keyframe, same 2.4s/ease-in-out rhythm, built from this panel's actual
+ * box-shadow stack instead: the inset rim stays constant, only the outer glow breathes.
+ */
+@keyframes leather-candle {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(20, 8, 5, 0.9),
+      inset 0 0 0 3px rgba(61, 28, 19, 1),
+      inset 0 0 0 4px rgba(242, 184, 75, 0.85),
+      0 0 18px rgba(242, 184, 75, 0.3),
+      0 8px 18px rgba(0, 0, 0, 0.4);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(20, 8, 5, 0.9),
+      inset 0 0 0 3px rgba(61, 28, 19, 1),
+      inset 0 0 0 4px rgba(246, 220, 146, 0.95),
+      0 0 30px rgba(242, 184, 75, 0.55),
+      0 8px 18px rgba(0, 0, 0, 0.4);
+  }
+}
+
 .leather-panel--active {
-  box-shadow:
-    0 0 0 1px rgba(20, 8, 5, 0.9),
-    inset 0 0 0 3px rgba(61, 28, 19, 1),
-    inset 0 0 0 4px rgba(242, 184, 75, 0.85),
-    0 0 22px rgba(242, 184, 75, 0.35),
-    0 8px 18px rgba(0, 0, 0, 0.4);
+  animation: leather-candle 2.4s ease-in-out infinite;
 }
 
 /*

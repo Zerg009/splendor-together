@@ -1,3 +1,4 @@
+import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.js";
@@ -29,6 +30,18 @@ if (container === null) throw new Error("missing #root element");
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    {/* specs/11's reduced-motion note ("tokens.css already neutralises the keyframes; the
+        flights need to be handled in the animation code") turned out to undersell the gap: the
+        global CSS rule in styles.css only ever covered plain CSS @keyframes (`.turn-pop`,
+        `candle`, `urgent`, `choose`) - every Motion-driven animation in the app (dialogs'
+        fade/scale-in, DevCard's flip, the side drawer's slide, AnimatePresence exits) runs on
+        inline style interpolation, which that CSS rule never touches. `reducedMotion="user"`
+        makes every motion/react animation in the tree respect the OS setting on its own,
+        without visiting each component individually. FlightLayer.tsx still needs its own
+        handling on top of this - it skips creating a flight at all under reduced motion, which
+        this wouldn't fix, since there is no animation left to reduce once none exists. */}
+    <MotionConfig reducedMotion="user">
+      <App />
+    </MotionConfig>
   </StrictMode>,
 );

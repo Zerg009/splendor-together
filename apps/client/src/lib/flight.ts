@@ -11,16 +11,38 @@ import type { RedactedLogEntry } from "@splendor/protocol";
  * the two endpoints on screen and actually animating between them is `FlightLayer.tsx`'s job.
  */
 
-/** How long one flight takes, in seconds. Shared with the layer's cleanup timers. */
-export const FLIGHT_SECONDS = 0.55;
+/**
+ * Per-move timing, specs/11. Six moves there, each with its own duration/arc/stagger rather
+ * than one flat figure for everything - a card "travels almost flat" and a taken gem "arcs
+ * noticeably" even though both are a Flight, so the distinction already existed in spirit
+ * (`arc` was always per-flight); this makes duration per-flight too, and gives payment-returning
+ * tokens their own lower arc instead of reusing the taken-gem one in both directions.
+ */
+export const CARD_DURATION = 0.38; // "bought card flies to owner"
+export const PAYMENT_DURATION = 0.32; // "payment arcs back to the pool"
+export const TAKE_DURATION = 0.34; // "taken gems lobbed to player"
+export const NOBLE_DURATION = 0.6; // "noble crosses to its owner"
+/** Fallback for a flight type that predates this split (none currently); keeps `FlightItem`
+ *  simple (`flight.duration`, never a possibly-missing value) without a second optional field. */
+export const FLIGHT_SECONDS = TAKE_DURATION;
 
-/** Gap between consecutive tokens of the same take, so three gems leave as three gems. */
-const TOKEN_STAGGER = 0.06;
-/** Tokens arc noticeably; cards travel almost flat, because they are large and read as heavy. */
-const TOKEN_ARC = 0.26;
+/** Gap between consecutive tokens of the same take/return - specs/11 gives each its own figure. */
+const TAKE_STAGGER = 0.07;
+const PAYMENT_STAGGER = 0.06;
+/** Tokens being taken arc noticeably higher than ones returning to the pool - the design calls
+ *  the former "higher arc," the latter "low arcs (~15% of distance)." Cards travel almost flat. */
+const TAKE_ARC = 0.28;
+const PAYMENT_ARC = 0.15;
 const CARD_ARC = 0.08;
 /** Payment leaves slightly after the card it bought, so cause reads before effect. */
 const PAYMENT_DELAY = 0.14;
+/** A noble crosses only after the turn's card motion has settled (specs/11's own worked
+ *  timeline: card flies 0-380, replacement flips 200-620, noble crosses from 640) - not right
+ *  after the card that earned it lands, which is what the old, much shorter delay implied. */
+const NOBLE_DELAY = 0.64;
+/** specs/11: every flight becomes "a ~150ms crossfade at the destination" under reduced motion -
+ *  no travel, just the body appearing where it ends up. */
+export const REDUCED_MOTION_DURATION = 0.15;
 
 /**
  * A resync can hand us a log far ahead of what we had. Replaying a whole game's worth of
@@ -60,6 +82,8 @@ export interface Flight {
   readonly delay: number;
   /** Mid-point lift as a fraction of the travel distance. 0 is a straight line. */
   readonly arc: number;
+  /** Seconds the flight itself takes, once launched - specs/11 gives each move its own. */
+  readonly duration: number;
 }
 
 /** Just enough of two consecutive views to tell which card left a row. */
@@ -98,6 +122,7 @@ function tokenFlights(
   idPrefix: string,
   ends: (colour: TokenColor) => { readonly from: string; readonly to: string },
   startDelay: number,
+  profile: { readonly arc: number; readonly duration: number; readonly stagger: number },
 ): Flight[] {
   const out: Flight[] = [];
   for (const colour of TOKEN_COLORS) {
@@ -106,13 +131,27 @@ function tokenFlights(
         id: `${idPrefix}-${colour}-${i}`,
         ...ends(colour),
         body: { shape: "token", colour },
-        delay: startDelay + out.length * TOKEN_STAGGER,
-        arc: TOKEN_ARC,
+        delay: startDelay + out.length * profile.stagger,
+        arc: profile.arc,
+        duration: profile.duration,
       });
     }
   }
   return out;
 }
+
+/** A take (bank -> player): arcs higher, specs/11's "taken gems lobbed to player." */
+const TAKEN: { readonly arc: number; readonly duration: number; readonly stagger: number } = {
+  arc: TAKE_ARC,
+  duration: TAKE_DURATION,
+  stagger: TAKE_STAGGER,
+};
+/** A return (player -> bank, either a discard or a payment): "payment arcs back to the pool." */
+const RETURNED: { readonly arc: number; readonly duration: number; readonly stagger: number } = {
+  arc: PAYMENT_ARC,
+  duration: PAYMENT_DURATION,
+  stagger: PAYMENT_STAGGER,
+};
 
 /**
  * The flights one log entry implies. `seq` is the entry's index in the log, which makes every
@@ -124,13 +163,13 @@ export function planFlights(entry: RedactedLogEntry, seq: number, scene: FlightS
       return tokenFlights(entry.tokens, `take${seq}`, (c) => ({
         from: anchors.bank(c),
         to: anchors.tokens(entry.seat),
-      }), 0);
+      }), 0, TAKEN);
 
     case "discard":
       return tokenFlights(entry.tokens, `drop${seq}`, (c) => ({
         from: anchors.tokens(entry.seat),
         to: anchors.bank(c),
-      }), 0);
+      }), 0, RETURNED);
 
     case "purchase":
       return [
@@ -141,11 +180,12 @@ export function planFlights(entry: RedactedLogEntry, seq: number, scene: FlightS
           body: { shape: "card", cardId: entry.cardId },
           delay: 0,
           arc: CARD_ARC,
+          duration: CARD_DURATION,
         },
         ...tokenFlights(entry.payment, `pay${seq}`, (c) => ({
           from: anchors.tokens(entry.seat),
           to: anchors.bank(c),
-        }), PAYMENT_DELAY),
+        }), PAYMENT_DELAY, RETURNED),
       ];
 
     case "reserve": {
@@ -168,7 +208,8 @@ export function planFlights(entry: RedactedLogEntry, seq: number, scene: FlightS
               to: anchors.tokens(entry.seat),
               body: { shape: "token", colour: "gold" },
               delay: PAYMENT_DELAY,
-              arc: TOKEN_ARC,
+              arc: TAKEN.arc,
+              duration: TAKEN.duration,
             },
           ]
         : [];
@@ -181,6 +222,7 @@ export function planFlights(entry: RedactedLogEntry, seq: number, scene: FlightS
           body: known === null ? { shape: "cardBack", tier } : { shape: "card", cardId: known },
           delay: 0,
           arc: CARD_ARC,
+          duration: CARD_DURATION,
         },
         ...gold,
       ];
@@ -193,9 +235,9 @@ export function planFlights(entry: RedactedLogEntry, seq: number, scene: FlightS
           from: anchors.noble(entry.nobleId),
           to: anchors.tableau(entry.seat),
           body: { shape: "noble", nobleId: entry.nobleId },
-          // After the card that earned it has landed.
-          delay: 0.2,
+          delay: NOBLE_DELAY,
           arc: CARD_ARC,
+          duration: NOBLE_DURATION,
         },
       ];
 

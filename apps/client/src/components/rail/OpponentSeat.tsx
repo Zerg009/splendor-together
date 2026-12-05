@@ -42,7 +42,11 @@ export function OpponentSeat({
   return (
     <div
       className={`player-seat parchment-surface flex flex-col gap-1.5 rounded-lg border-2 p-2 transition ${
-        isActive ? "border-[var(--candle)] shadow-md shadow-[var(--candle)]/40" : "border-[var(--cream-2)]/70"
+        isActive
+          ? // specs/11: active player pulse, candle, 2.4s loop (keyframe from styles.css's
+            // Stage 1 token merge - unused there until now).
+            "border-[var(--candle)] [animation:candle_2.4s_ease-in-out_infinite]"
+          : "border-[var(--cream-2)]/70"
       }`}
     >
       <div className="flex items-start gap-3">
