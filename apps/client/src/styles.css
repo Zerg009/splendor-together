@@ -679,9 +679,10 @@ button {
 }
 
 /*
- * Phones can't fit a readable Splendor board in ~600px, so below 768px the page
- * scrolls instead and cards fall back to a fixed readable size. The action
- * prompt stays pinned so you always know what you can do.
+ * Phones can't fit a readable Splendor board in ~600px, so below 768px the page scrolls
+ * instead (specs/05) - `.board-grid`/`.tier-row`/`.dev-card` aren't even mounted at this width
+ * any more (`Board.tsx`'s `isPhone` branch renders `.phone-board` instead), so this only still
+ * needs to retune `.board-screen` itself, which every width shares.
  */
 @media (max-width: 767px) {
   .board-screen {
@@ -689,15 +690,103 @@ button {
     min-height: 100dvh;
     overflow: visible;
   }
-  .tier-row {
-    flex: 0 0 auto;
-    height: 150px;
-    justify-content: flex-start;
-    overflow-x: auto;
-  }
-  .dev-card {
-    height: 150px;
-  }
+}
+
+/* ---------------------------------------------------------------------------
+   Phone board, specs/05. Scrolls (unlike desktop/tablet): a sticky top bar, the baize (nobles
+   row, then each tier as deck-button + card row), your seat, then an action dock pinned to the
+   viewport bottom. `PhoneBoard.tsx`'s own top-level tree, same reasoning as the tablet one.
+   --------------------------------------------------------------------------- */
+
+.phone-board {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem; /* 12px inset, specs/05 */
+  /* Reserves room for `.phone-dock`, which is `position: fixed` and so doesn't push this
+     padding into existence on its own the way a flow sibling would. The dock's own content can
+     grow taller than its nominal 196px (a card's full buy/payment breakdown, in particular) -
+     this is deliberately more generous than that nominal height so it stays clear even then. */
+  padding-bottom: 260px;
+}
+
+.phone-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: -0.75rem -0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--table);
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.phone-opponents-row {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.phone-baize {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--surface-baize, var(--baize));
+  box-shadow: var(--baize-edge);
+}
+
+.phone-nobles-row {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.phone-noble-slot {
+  flex: 0 0 5rem; /* 80px, specs/05 */
+  aspect-ratio: 1;
+}
+
+.phone-tier-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.phone-card-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* specs/05: cards 79x111. Same idea as the old `<768px` fallback this replaces (a literal
+   height, with width following from `.dev-card`'s own `aspect-ratio: 7/10`) rather than the
+   market's `cqh`-driven formula, which has nothing to size itself against in a plain scrolling
+   row. 111 x 0.7 = 77.7, close enough to the spec's 79 that it isn't worth a second override. */
+.phone-card-row .dev-card {
+  height: 111px;
+}
+
+.phone-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem calc(0.5rem + env(safe-area-inset-bottom, 0px));
+  border-radius: 14px 14px 0 0;
+  background: var(--surface-parchment, var(--parchment));
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.45);
+}
+
+.phone-dock-bank {
+  height: 4.5rem; /* fits the 42px token specs/05 asks for, plus breathing room */
 }
 
 /* ---------------------------------------------------------------------------

@@ -1,0 +1,149 @@
+import type { ThemePack } from "@splendor/art";
+import type { GemColor, Tier } from "@splendor/engine";
+import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
+import type { ReactNode } from "react";
+import { seatColour } from "../lib/seatColour.js";
+import { RailHeader } from "./rail/RailHeader.js";
+import { SeatAvatar } from "./rail/SeatPieces.js";
+import { YourSeat } from "./rail/YourSeat.js";
+import { TokenBank } from "./TokenBank.js";
+
+/** One opponent, reduced to a chip: wax-seal initial, name, prestige. specs/05: "tapping one
+ *  opens that opponent's full detail as a sheet" is its own proposed-not-drawn behaviour, so
+ *  this is a plain display chip rather than a button that would do nothing yet. */
+function OpponentChip({ player, name, isActive }: { readonly player: RedactedPlayer; readonly name: string; readonly isActive: boolean }) {
+  return (
+    <div
+      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+        isActive ? "border-[var(--candle)] bg-[var(--candle)]/15" : "border-white/15 bg-white/5"
+      }`}
+    >
+      <SeatAvatar name={name} colour={seatColour(player.seat)} />
+      <span className="ch-body truncate text-xs font-semibold text-white/90">{name}</span>
+      <span className="ch-numeral text-xs text-white/70">{player.points}</span>
+    </div>
+  );
+}
+
+/**
+ * The phone board, specs/05: a sticky top bar, a scrolling baize (nobles row, then each tier as
+ * its own section with a deck *button* instead of a deck card), your seat, and an action dock
+ * pinned to the bottom of the viewport.
+ *
+ * `RailHeader` stays (Leave / room code / round / chat / menu) above the new opponent-chip row
+ * rather than being replaced by it - the spec's "top bar" calls out chips/chat/menu specifically,
+ * but says nothing about where leave/room-code/round go on phone, and dropping them silently
+ * would be a real regression, not a visual simplification.
+ */
+export function PhoneBoard({
+  view,
+  theme,
+  names,
+  me,
+  roomCode,
+  unreadChat,
+  onLeave,
+  onOpenChat,
+  onOpenMenu,
+  bank,
+  draft,
+  canClickGem,
+  onClickGem,
+  nobleTiles,
+  visitedNobleSlots,
+  tierSections,
+  actionPanel,
+  buyableReservedIds,
+  selectedReservedId,
+  onSelectReserved,
+}: {
+  readonly view: PlayerView;
+  readonly theme: ThemePack;
+  readonly names: readonly string[];
+  readonly me: RedactedPlayer | undefined;
+  readonly roomCode: string | null;
+  readonly unreadChat: number;
+  readonly onLeave: () => void;
+  readonly onOpenChat: () => void;
+  readonly onOpenMenu: () => void;
+  readonly bank: PlayerView["bank"];
+  readonly draft: readonly GemColor[];
+  readonly canClickGem: (colour: GemColor) => boolean;
+  readonly onClickGem: (colour: GemColor) => void;
+  readonly nobleTiles: readonly ReactNode[];
+  readonly visitedNobleSlots: readonly ReactNode[];
+  readonly tierSections: readonly { readonly tier: Tier; readonly deck: ReactNode; readonly cards: ReactNode }[];
+  readonly actionPanel: ReactNode;
+  readonly buyableReservedIds: ReadonlySet<string>;
+  readonly selectedReservedId: string | null;
+  readonly onSelectReserved: (cardId: string) => void;
+}) {
+  return (
+    <div className="phone-board">
+      <div className="phone-topbar">
+        <RailHeader
+          roomCode={roomCode}
+          round={view.round + 1}
+          finalRound={view.finalRound}
+          unreadChat={unreadChat}
+          onLeave={onLeave}
+          onOpenChat={onOpenChat}
+          onOpenMenu={onOpenMenu}
+        />
+        <div className="phone-opponents-row">
+          {view.players
+            .filter((p) => p.seat !== view.seat)
+            .map((p) => (
+              <OpponentChip key={p.seat} player={p} name={names[p.seat] ?? `Seat ${p.seat}`} isActive={p.seat === view.active} />
+            ))}
+        </div>
+      </div>
+
+      <div className="phone-baize">
+        <div className="phone-nobles-row">
+          {nobleTiles.map((tile, i) => (
+            <div className="phone-noble-slot" key={i}>
+              {tile}
+            </div>
+          ))}
+          {visitedNobleSlots.map((slot, i) => (
+            <div className="phone-noble-slot" key={`visited-${i}`}>
+              {slot}
+            </div>
+          ))}
+        </div>
+
+        {tierSections.map(({ tier, deck, cards }) => (
+          <div key={tier} className="phone-tier-section">
+            {deck}
+            <div className="phone-card-row">{cards}</div>
+          </div>
+        ))}
+      </div>
+
+      {me !== undefined && (
+        <YourSeat
+          player={me}
+          name={names[view.seat] ?? `Seat ${view.seat}`}
+          theme={theme}
+          isActive={view.active === view.seat}
+          targetPoints={view.config.targetPoints}
+          maxTokens={view.config.maxTokens}
+          maxReserved={view.config.maxReserved}
+          buyableReservedIds={buyableReservedIds}
+          selectedReservedId={selectedReservedId}
+          onSelectReserved={onSelectReserved}
+        />
+      )}
+
+      {/* specs/05: "The bank lives in the dock while taking gems (it is the control), not in
+          the market" - pinned to the viewport bottom rather than scrolling with the baize. */}
+      <div className="phone-dock">
+        <div className="phone-dock-bank">
+          <TokenBank theme={theme} bank={bank} draft={draft} canClick={canClickGem} onClick={onClickGem} orientation="row" />
+        </div>
+        {actionPanel}
+      </div>
+    </div>
+  );
+}

@@ -11,7 +11,7 @@ import {
 } from "@splendor/engine";
 import type { PlayerView, SeatInfo } from "@splendor/protocol";
 import { AnimatePresence } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
 import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
@@ -27,12 +27,13 @@ import {
   missingGems,
 } from "../lib/turnPrompt.js";
 import { ActionCard, type SelectedCardActions } from "./ActionPrompt.js";
-import { CardBack, DevCard, EmptySlot } from "./DevCard.js";
+import { CardBack, DeckButton, DevCard, EmptySlot } from "./DevCard.js";
 import { FlightLayer, useFlights } from "./FlightLayer.js";
 import { DiscardPanel } from "./DiscardPanel.js";
 import { GameOverScreen } from "./GameOverScreen.js";
 import { NobleChoiceModal } from "./NobleChoiceModal.js";
 import { NobleTile, VisitedNobleSlot } from "./NobleTile.js";
+import { PhoneBoard } from "./PhoneBoard.js";
 import { PlayerRail } from "./rail/PlayerRail.js";
 import { SidePanel } from "./SidePanel.js";
 import { TabletBoard } from "./TabletBoard.js";
@@ -106,10 +107,10 @@ export function Board({
   const me = view.players[view.seat];
 
   // specs/04-05's tablet-portrait and phone layouts are their own top-level compositions, not a
-  // CSS reflow of the desktop one (see styles.css's `.tablet-board` comment) - `isTablet` picks
-  // between the two render branches below. Phone doesn't have its own composition yet (next
-  // stage); `isPhone` only exists so `isTablet` can exclude that range once it does, and so
-  // `docked` (next) doesn't accidentally apply inside what will become the phone branch either.
+  // CSS reflow of the desktop one (see styles.css's `.tablet-board`/`.phone-board` comments) -
+  // `isTablet`/`isPhone` pick between the three render branches below. `isTablet` excludes
+  // `isPhone`'s range so the two are mutually exclusive, and `docked` (next) excludes both:
+  // tablet and phone each have their own dedicated place for the action panel.
   const isNarrowOrPhone = useMediaQuery("(max-width: 1023px)");
   const isPhone = useMediaQuery("(max-width: 767px)");
   const isTablet = isNarrowOrPhone && !isPhone;
@@ -121,7 +122,7 @@ export function Board({
   // tablet (and, later, phone): both have their own dedicated place for the action panel, and
   // `narrowRail`'s own threshold (1599px) already covers their widths too.
   const narrowRail = useMediaQuery("(max-width: 1599px)");
-  const docked = isMyTurn && narrowRail && !isTablet;
+  const docked = isMyTurn && narrowRail && !isTablet && !isPhone;
 
   // A selection only makes sense during your own turn; drop it when the turn moves on so the
   // action bar can't offer a stale card.
@@ -334,10 +335,40 @@ export function Board({
   const registry = useMemo(() => new AnchorRegistry(), []);
   const { flights, retire } = useFlights(view, registry);
 
+  // One tier's four market slots, shared by every layout's own arrangement of them (desktop/
+  // tablet's row-with-the-deck-card, phone's row-without-it - specs/05 moves the deck out to
+  // its own button to "buy back width").
+  function cardsForTier(tier: Tier): ReactNode {
+    return (
+      <AnimatePresence initial={false}>
+        {view.rows[tier].visible.map((cardId, index) => {
+          if (cardId === null) return <EmptySlot key={`empty-${tier}-${index}`} />;
+          const card = cardById(cardId);
+          const buyNow = canAct && buyableVisible(tier, index);
+          const selectable = canAct && (buyNow || reservableVisible(tier, index));
+          return (
+            <DevCard
+              key={cardId}
+              card={card}
+              theme={theme}
+              affordance={affordanceFor(card, buyNow)}
+              selected={selection?.kind === "visible" && selection.cardId === cardId}
+              interactive={selectable}
+              shortfall={me !== undefined ? missingGems(card, me) : null}
+              {...artProp(cardArtUrl(card))}
+              onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
+            />
+          );
+        })}
+      </AnimatePresence>
+    );
+  }
+
   // The market: identical markup in the desktop board-center and the tablet baize (specs/04
   // puts the same three tier rows under its own bank+nobles top strip). `docked` is already
   // false whenever `isTablet` is true, so reusing this one node never puts the desktop dock
-  // inside the tablet layout by accident.
+  // inside the tablet layout by accident. Phone (specs/05) doesn't reuse this node - its deck
+  // is a separate button, not inline with the row - but does reuse `cardsForTier` above.
   const marketNode = (
     <main className={`board-center ${docked ? "board-center--docked" : ""}`}>
       <div className="tier-stack">
@@ -351,27 +382,7 @@ export function Board({
               selected={selection?.kind === "deck" && selection.tier === tier}
               onSelect={() => setSelection({ kind: "deck", tier })}
             />
-            <AnimatePresence initial={false}>
-              {view.rows[tier].visible.map((cardId, index) => {
-                if (cardId === null) return <EmptySlot key={`empty-${tier}-${index}`} />;
-                const card = cardById(cardId);
-                const buyNow = canAct && buyableVisible(tier, index);
-                const selectable = canAct && (buyNow || reservableVisible(tier, index));
-                return (
-                  <DevCard
-                    key={cardId}
-                    card={card}
-                    theme={theme}
-                    affordance={affordanceFor(card, buyNow)}
-                    selected={selection?.kind === "visible" && selection.cardId === cardId}
-                    interactive={selectable}
-                    shortfall={me !== undefined ? missingGems(card, me) : null}
-                    {...artProp(cardArtUrl(card))}
-                    onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
-                  />
-                );
-              })}
-            </AnimatePresence>
+            {cardsForTier(tier)}
           </div>
         ))}
       </div>
@@ -381,6 +392,20 @@ export function Board({
       {docked && <div className="action-dock">{actionPanel}</div>}
     </main>
   );
+
+  const tierSections = ([3, 2, 1] as const).map((tier) => ({
+    tier,
+    deck: (
+      <DeckButton
+        theme={theme}
+        tier={tier}
+        count={view.rows[tier].deckCount}
+        interactive={canAct && reservableDeck(tier)}
+        onSelect={() => setSelection({ kind: "deck", tier })}
+      />
+    ),
+    cards: cardsForTier(tier),
+  }));
 
   return (
     <div
@@ -426,6 +451,36 @@ export function Board({
             nobleTiles={nobleTiles}
             visitedNobleSlots={visitedNobleSlots}
             marketNode={marketNode}
+            actionPanel={actionPanel}
+            buyableReservedIds={buyableReservedIds}
+            selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
+            onSelectReserved={(cardId: string) => {
+              if (canAct) setSelection({ kind: "reserved", cardId });
+            }}
+          />
+        ) : isPhone ? (
+          <PhoneBoard
+            view={view}
+            theme={theme}
+            names={names}
+            me={me}
+            roomCode={roomCode}
+            unreadChat={unreadChat}
+            onLeave={() => {
+              if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
+            }}
+            onOpenChat={() => {
+              setSideTab("chat");
+              setPanelOpen(true);
+            }}
+            onOpenMenu={() => setPanelOpen(true)}
+            bank={view.bank}
+            draft={draft}
+            canClickGem={canClickGem}
+            onClickGem={clickGem}
+            nobleTiles={nobleTiles}
+            visitedNobleSlots={visitedNobleSlots}
+            tierSections={tierSections}
             actionPanel={actionPanel}
             buyableReservedIds={buyableReservedIds}
             selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}

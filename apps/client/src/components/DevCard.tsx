@@ -311,6 +311,59 @@ export function CardBack({
   );
 }
 
+/**
+ * The deck, as a horizontal button rather than a card-shaped stack - specs/05: "Decks leave the
+ * row on phones to buy back width." Same capability as `CardBack` (reserve the top card blind),
+ * different shape: a tiny card-back thumbnail, the count, and the same "reserve blind" hint
+ * `CardBack` only offers as a hover tooltip - there's no hover on phones, so it's always visible
+ * text here instead.
+ */
+export function DeckButton({
+  theme,
+  tier,
+  count,
+  interactive = false,
+  onSelect,
+}: {
+  readonly theme: ThemePack;
+  readonly tier: Tier;
+  readonly count: number;
+  readonly interactive?: boolean;
+  readonly onSelect?: () => void;
+}) {
+  const frame = theme.tiers[tier];
+  const back = backArtUrl(tier);
+  const anchorRef = useAnchor(anchors.deck(tier));
+
+  if (count <= 0) {
+    return (
+      <div className="flex min-h-11 items-center justify-center rounded-lg border-2 border-dashed border-white/25 px-3 text-center">
+        <span className="ch-label text-xs text-white/60">Tier {frame.label} deck empty</span>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      ref={anchorRef}
+      type="button"
+      disabled={!interactive}
+      onClick={onSelect}
+      aria-label={`Tier ${frame.label} deck, ${count} cards left. Reserve the top card blind.`}
+      className={`flex min-h-11 items-center gap-2 rounded-lg border-2 px-2 py-1 text-left transition
+        ${interactive ? "cursor-pointer hover:brightness-110" : "cursor-default opacity-80"}`}
+      style={{ background: frame.border, borderColor: frame.border }}
+    >
+      <span className="relative block h-9 w-6 shrink-0 overflow-hidden rounded">
+        {back !== undefined && <img src={back} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      </span>
+      <span className="ch-body text-xs text-white/90">
+        {count} in deck · <span className="font-semibold">reserve blind</span>
+      </span>
+    </button>
+  );
+}
+
 /** An empty slot left behind once a tier's deck is exhausted. */
 export function EmptySlot() {
   return <div className="dev-card rounded-lg border-2 border-dashed border-white/20" />;
