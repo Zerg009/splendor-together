@@ -445,7 +445,21 @@ export function Board({
             detail (the bullet list, the Pass button), this is purely a duplicate glance-check.
             Desktop only (phone/tablet each already put turn status in their own sticky top
             bar); floats above the baize rather than taking a layout slot, so it never pushes
-            board content down the one time a headline runs long. */}
+            board content down the one time a headline runs long.
+
+            Centred over the baize column only, not the full screen (which would bias it toward
+            the rail) - `right: <rail width + .board-grid's own gap>` shrinks the flex box this
+            is centred in down to exactly the baize column's own span, reusing `narrowRail` since
+            that's the same 1599px breakpoint `.board-grid`'s own CSS switches the rail's fixed
+            width at (420px -> 372px). `.board-screen`'s padding doesn't need accounting for
+            here even though this is `position: fixed` (viewport-relative, not board-screen-
+            relative): it's identical on the screen's left and right edges, so it shifts both
+            ends of the baize column's true span by the same amount and cancels out of the
+            midpoint. Sits at `top-0.5` (2px), `compact`-sized (see ActionPrompt), so the whole
+            pill fits above the baize panel's own dashed "stitching" hairline
+            (`.board-baize::before`, 9px further inset still) rather than straddling it - the
+            normal size is taller than the ~20px band available between the screen's own edge
+            and that line. */}
         {!isTablet && !isPhone && (
           // Inline `position`/`zIndex` rather than the Tailwind `fixed`/`z-40` classes:
           // `.board-screen > *` (above) sets every one of this element's direct children to
@@ -455,9 +469,12 @@ export function Board({
           // into "sit inline at the top of the document, tied in stacking order with
           // `.board-grid` and painted first since it comes first in the DOM." Inline styles
           // always win regardless of layer order.
-          <div className="pointer-events-none inset-x-0 top-3 flex justify-center" style={{ position: "fixed", zIndex: 40 }}>
+          <div
+            className="pointer-events-none left-0 top-0.5 flex justify-center"
+            style={{ position: "fixed", zIndex: 40, right: narrowRail ? 380 : 428 }}
+          >
             <div className="pointer-events-auto drop-shadow-lg">
-              <ActionPrompt prompt={prompt} headlineOnly />
+              <ActionPrompt prompt={prompt} headlineOnly compact />
             </div>
           </div>
         )}

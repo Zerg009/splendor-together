@@ -26,10 +26,26 @@ const TONE_STYLES: Record<TurnPrompt["tone"], string> = {
  * not what they can do with it (that detail already lives in the rail's full `ActionCard`, right
  * below it). `PhoneBoard`'s sticky top bar is the other caller and still wants the full version,
  * so this stays opt-in rather than becoming the only behaviour.
+ *
+ * `compact` shrinks the padding/text a size down - the same floating duplicate needs to fit
+ * entirely above the baize panel's own dashed "stitching" hairline (`.board-baize::before`), a
+ * band only about 20px tall between the screen's own edge and that line; the normal size (built
+ * for a full-width sticky bar on a phone, not a small floating badge) is taller than that band on
+ * its own.
  */
-export function ActionPrompt({ prompt, headlineOnly = false }: { readonly prompt: TurnPrompt; readonly headlineOnly?: boolean }) {
+export function ActionPrompt({
+  prompt,
+  headlineOnly = false,
+  compact = false,
+}: {
+  readonly prompt: TurnPrompt;
+  readonly headlineOnly?: boolean;
+  readonly compact?: boolean;
+}) {
   return (
-    <div className={`flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 rounded-lg px-3 py-1.5 ${TONE_STYLES[prompt.tone]}`}>
+    <div
+      className={`flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 rounded-lg ${compact ? "px-2 py-0.5" : "px-3 py-1.5"} ${TONE_STYLES[prompt.tone]}`}
+    >
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={prompt.headline}
@@ -37,7 +53,7 @@ export function ActionPrompt({ prompt, headlineOnly = false }: { readonly prompt
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 4 }}
           transition={{ duration: 0.15 }}
-          className="text-sm font-bold"
+          className={`font-bold ${compact ? "text-xs" : "text-sm"}`}
         >
           {prompt.headline}
         </motion.span>
