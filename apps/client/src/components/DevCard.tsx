@@ -258,7 +258,11 @@ export function DevCard({
           )}
         </div>
       </button>
-      {dimmed && shortfall !== null && <ShortfallTooltip theme={theme} shortfall={shortfall} />}
+      {/* Not gated on `dimmed`, deliberately: `dimmed` only triggers once `judging` does (at
+          least one *other* card is buyable right now - see affordanceOf), which read as the
+          tooltip "not working" to a user hovering a card at a moment nothing at all is
+          affordable yet. Hovering any card you can't currently afford should always say why. */}
+      {shortfall !== null && <ShortfallTooltip theme={theme} shortfall={shortfall} />}
     </motion.div>
   );
 }
