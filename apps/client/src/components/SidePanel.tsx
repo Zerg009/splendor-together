@@ -26,6 +26,8 @@ export function SidePanel({
   mySeat,
   onSendChat,
   onSendEmote,
+  showShortfallBadge,
+  onToggleShortfallBadge,
 }: {
   readonly theme: ThemePack;
   readonly open: boolean;
@@ -38,6 +40,11 @@ export function SidePanel({
   readonly mySeat: number;
   readonly onSendChat: (text: string) => void;
   readonly onSendEmote: (emote: string) => void;
+  /** The one preference this drawer doubles as a settings surface for - see lib/preferences.ts
+   *  and DevCard.tsx's `ShortfallTooltip`/`StillNeed`. Not a `log`/`chat` tab of its own: it's a
+   *  standing setting, not a feed with content to read, so it sits as a plain row instead. */
+  readonly showShortfallBadge: boolean;
+  readonly onToggleShortfallBadge: (value: boolean) => void;
 }) {
   return (
     <AnimatePresence>
@@ -85,6 +92,20 @@ export function SidePanel({
                 &times;
               </button>
             </div>
+
+            {/* A standing setting, not a feed - lives as a plain row rather than a third tab
+                alongside the log/chat content above. Off by default (lib/preferences.ts): the
+                hover tooltip over an out-of-reach card already shows the same "missing gems"
+                information without needing this turned on. */}
+            <label className="flex cursor-pointer items-center justify-between gap-2 border-b border-[var(--ink)]/15 px-4 py-2 text-xs text-[var(--ink)]/80">
+              <span>Show "still need" badge on cards</span>
+              <input
+                type="checkbox"
+                checked={showShortfallBadge}
+                onChange={(e) => onToggleShortfallBadge(e.target.checked)}
+                className="h-4 w-4 accent-[var(--gilt)]"
+              />
+            </label>
 
             <div className="min-h-0 flex-1 p-2">
               {tab === "log" ? (

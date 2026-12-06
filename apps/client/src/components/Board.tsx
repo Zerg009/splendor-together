@@ -17,6 +17,7 @@ import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
 import { anchors } from "../lib/flight.js";
 import { useMediaQuery } from "../lib/hooks.js";
 import { composePayment, describePayment, paymentChoices } from "../lib/payment.js";
+import { loadShowShortfallBadge, saveShowShortfallBadge } from "../lib/preferences.js";
 import { playTurnChime } from "../lib/sound.js";
 import type { ChatLine, GameStore } from "../lib/store.js";
 import {
@@ -96,6 +97,9 @@ export function Board({
   const [seenChatCount, setSeenChatCount] = useState(0);
   const unreadChat = Math.max(0, chat.length - seenChatCount);
   const [payWithGold, setPayWithGold] = useState<ReadonlySet<GemColor>>(new Set());
+  // Purely cosmetic, purely client-side - persisted (lib/preferences.ts) rather than kept in
+  // GameStore, which only ever holds real game state.
+  const [showShortfallBadge, setShowShortfallBadge] = useState(loadShowShortfallBadge);
 
   // Clears the badge the moment the chat tab is actually open to be read, not merely opened.
   useEffect(() => {
@@ -368,6 +372,7 @@ export function Board({
               selected={selection?.kind === "visible" && selection.cardId === cardId}
               interactive={selectable}
               shortfall={me !== undefined ? missingGems(card, me) : null}
+              showShortfallBadge={showShortfallBadge}
               {...artProp(cardArtUrl(card))}
               onSelect={() => setSelection({ kind: "visible", tier, index, cardId })}
             />
@@ -605,6 +610,11 @@ export function Board({
           mySeat={view.seat}
           onSendChat={(text) => store.sendChat(text)}
           onSendEmote={(emote) => store.sendEmote(emote)}
+          showShortfallBadge={showShortfallBadge}
+          onToggleShortfallBadge={(value) => {
+            setShowShortfallBadge(value);
+            saveShowShortfallBadge(value);
+          }}
         />
 
         {errorMessage !== null && (

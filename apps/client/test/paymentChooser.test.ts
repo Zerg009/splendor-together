@@ -69,6 +69,16 @@ describe("paymentChoices", () => {
       .sort();
     expect(offered).toEqual([...nonzero].sort());
   });
+
+  it("offers nothing for a colour the player *could* fully gem-pay, once another colour's own unavoidable shortfall has already claimed all the gold - a user found this still offering 'gold instead' on a toggle that composePayment would silently reject", () => {
+    const [shortColour, otherColour] = nonzero;
+    if (shortColour === undefined || otherColour === undefined) throw new Error("fixture card needs two costed colours");
+    const player = stockedFor(CARD, 1); // exactly enough gold to cover the one forced shortfall below
+    player.tokens[shortColour] -= 1; // this colour alone now needs 1 gold no matter what
+    const offered = paymentChoices(CARD, player);
+    expect(offered.some((c) => c.colour === shortColour)).toBe(false); // already excluded - can't fully gem-pay it
+    expect(offered.some((c) => c.colour === otherColour)).toBe(false); // the new check: no *spare* gold left for it
+  });
 });
 
 describe("composePayment", () => {

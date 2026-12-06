@@ -23,19 +23,30 @@ export interface PaymentChoice {
  * Which colours a player could pay with either their own gem or gold, for a given card.
  * Empty when there is nothing to decide - the card is free after bonuses, every remaining
  * colour has to be gold because the player doesn't hold enough of the gem itself, or the
- * player holds no gold to divert to in the first place.
+ * player holds no *spare* gold to divert to in the first place.
  *
- * This checks each colour on its own, against the player's *total* gold - it is a cheap
- * necessary filter, not the final word. Gold is one shared pool: a player who could divert
- * either of two colours individually may not be able to divert both at once. The one
- * authoritative check is `composePayment` returning non-null for the combination actually
- * chosen, which the action bar runs every time a toggle changes.
+ * "Spare" gold is what's left after the gold every other colour *has* to spend regardless of
+ * any choice here - a colour the player's own gems don't fully cover needs gold for the
+ * shortfall no matter what, and that gold was never actually available to offer as a choice
+ * anywhere else. A user found a card still offering "gold instead" on two colours when the
+ * player's one gold was already entirely spoken for by a third, un-choosable colour's own
+ * shortfall - clicking either toggle could never actually do anything, since `composePayment`
+ * would reject it, but the UI never said so up front.
+ *
+ * This still checks each *spare*-gold-adjusted colour on its own, not the full combination - it
+ * is a cheap necessary filter, not the final word. Gold is one shared pool: a player who could
+ * divert either of two choosable colours individually may not be able to divert both at once.
+ * The one authoritative check is `composePayment` returning non-null for the combination
+ * actually chosen, which the action bar runs every time a toggle changes.
  */
 export function paymentChoices(card: Card, player: RedactedPlayer): readonly PaymentChoice[] {
   const need = effectiveCost(card, player.bonuses);
-  return GEM_COLORS.filter((c) => need[c] > 0 && player.tokens[c] >= need[c] && player.tokens.gold >= need[c]).map(
-    (c) => ({ colour: c, need: need[c] }),
-  );
+  const mandatoryGold = GEM_COLORS.reduce((sum, c) => sum + Math.max(0, need[c] - player.tokens[c]), 0);
+  const spareGold = player.tokens.gold - mandatoryGold;
+  return GEM_COLORS.filter((c) => need[c] > 0 && player.tokens[c] >= need[c] && spareGold >= need[c]).map((c) => ({
+    colour: c,
+    need: need[c],
+  }));
 }
 
 /** One colour's share of a payment, split by what actually paid for it - the figure the action

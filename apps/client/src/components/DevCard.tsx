@@ -121,6 +121,7 @@ export function DevCard({
   selected = false,
   interactive = false,
   shortfall = null,
+  showShortfallBadge = false,
   artUrl,
   registerAnchor = true,
   onSelect,
@@ -131,8 +132,16 @@ export function DevCard({
   readonly selected?: boolean;
   /** Whether clicking does anything - i.e. it's your turn and some action applies. */
   readonly interactive?: boolean;
-  /** What you still lack, shown on hover/selection. Null when you can afford the card. */
+  /** What you still lack, shown on hover and (optionally) the corner badge. Null when you can
+   *  afford the card. */
   readonly shortfall?: Shortfall | null;
+  /**
+   * Whether the persistent `StillNeed` corner badge shows at all - a user preference
+   * (`lib/preferences.ts`), off by default now that `ShortfallTooltip` (hover, always on)
+   * carries the same information. `shortfall` itself still has to be passed either way: the
+   * tooltip reads it independently of this flag.
+   */
+  readonly showShortfallBadge?: boolean;
   /** Illustration for this card, from `lib/artPack.ts`. Optional throughout: a card with no
    *  art renders on the plain face, which is how the whole board looked before M7. */
   readonly artUrl?: string;
@@ -237,9 +246,12 @@ export function DevCard({
         </div>
 
         {/* The corner mark: seal or "still need", never both - see `Seal`/`StillNeed` above.
-            Bottom right, opposite the costs, so neither ever has to share its corner. */}
+            Bottom right, opposite the costs, so neither ever has to share its corner.
+            `showShortfallBadge` off (the default) just falls through to `Seal`, which already
+            renders nothing for an unaffordable card on its own - no separate "badge disabled"
+            branch needed. */}
         <div className="absolute bottom-[4cqh] right-[4cqh] z-[1]">
-          {dimmed && shortfall !== null ? (
+          {showShortfallBadge && dimmed && shortfall !== null ? (
             <StillNeed theme={theme} shortfall={shortfall} />
           ) : (
             <Seal affordance={affordance} />
