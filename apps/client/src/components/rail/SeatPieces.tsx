@@ -70,7 +70,7 @@ export function CardsNobleLine({ cards, nobles }: { readonly cards: number; read
 
 /** A zero, per the shape grammar: a dashed outline, never a written "0". Defaults to the
  *  ledger's small size; the gems-in-hand row asks for a larger one of its own. */
-export function EmptyCell({ round, size = 14 }: { readonly round: boolean; readonly size?: number }) {
+export function EmptyCell({ round, size = 14 }: { readonly round: boolean; readonly size?: number | string }) {
   return (
     <span
       aria-hidden="true"

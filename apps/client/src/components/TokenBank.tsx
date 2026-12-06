@@ -3,40 +3,8 @@ import { GEM_COLORS, type GemColor, type TokenColor, type TokenCount } from "@sp
 import { AnimatePresence, motion } from "motion/react";
 import { useAnchor } from "../lib/anchors.js";
 import { anchors } from "../lib/flight.js";
-import { GemIcon } from "./GemIcon.js";
-
-/** How many offset rings a pile shows, capped so a deep stack doesn't grow forever. */
-const MAX_DEPTH = 3;
-
-function stackDepth(count: number): number {
-  if (count <= 0) return 0;
-  if (count <= 2) return 1;
-  if (count <= 4) return 2;
-  return MAX_DEPTH;
-}
-
-/**
- * The offset rings behind the real chip - a diagonal corner offset (percentage transforms, so a
- * near-empty pile and a full one still occupy exactly the same box), the same stacked-edge hint
- * `rail/GemChip.tsx` draws for a hand's own gems. A straight-down offset used to sit here instead,
- * filled with the chip's own pale parchment tone - which is exactly what read as "a white shadow"
- * once `hover:scale-105` enlarged the gap and let more of that fill show through. A thin,
- * unfilled border doesn't have a fill to flash, hover or not.
- */
-function StackRings({ depth }: { readonly depth: number }) {
-  return (
-    <>
-      {Array.from({ length: depth }, (_, i) => (
-        <span
-          key={i}
-          aria-hidden="true"
-          className="absolute inset-0 rounded-full border border-[var(--cream-2)]/70"
-          style={{ transform: `translate(${(i + 1) * 8}%, -${(i + 1) * 8}%)`, zIndex: -i - 1 }}
-        />
-      ))}
-    </>
-  );
-}
+import { GemImage } from "./GemIcon.js";
+import { EmptyCell } from "./rail/SeatPieces.js";
 
 /**
  * One pile's circular body - a poker chip sized from whatever room the rail actually has
@@ -44,42 +12,29 @@ function StackRings({ depth }: { readonly depth: number }) {
  * a dev-card or noble-tile, rather than a fixed pixel size that reads too small on a roomy board
  * and would overflow a cramped one.
  *
- * Same recipe as a player's own held gems (`rail/GemChip.tsx`): a coloured face carrying the
- * gem's own silhouette, a count riding its own corner badge - "the gem in the center of the
- * circle, the number near it" was a user's own description of that chip, asked for here too,
- * replacing the former flat parchment disc with the count centred below the gem image. Unlike
- * that chip, the bank always shows its badge, "0" included - a pile reading empty is exactly
- * the information this column exists to give, not a state worth hiding the number for.
+ * Exactly `YourSeat.tsx`'s own "gems in hand" recipe, not `rail/GemChip.tsx`'s coloured coin - a
+ * user pointed at that row by name as the look to match: a thin ring on a dark recessed face, the
+ * photographed stone sitting in it rather than a flat colour fill, the count on its own badge
+ * riding the ring's outer corner rather than inset over the face. Unlike that row, the bank always
+ * shows its badge, "0" included - a pile reading empty is exactly the information this column
+ * exists to give, not a state worth hiding the number for.
  */
 function ChipBody({
   theme,
   colour,
   count,
   picked,
-  depth,
 }: {
   readonly theme: ThemePack;
   readonly colour: TokenColor;
   readonly count: number;
   readonly picked: number;
-  readonly depth: number;
 }) {
   const empty = count <= 0;
-  const ink = colour === "diamond" || colour === "gold" ? "var(--ink)" : "#ffffff";
   return (
     <span className={`gem-chip relative block h-full w-full rounded-full transition ${picked > 0 ? "ring-2 ring-[var(--gilt)]" : ""}`}>
-      <StackRings depth={depth} />
-      <span
-        className="relative flex h-full w-full items-center justify-center rounded-full"
-        style={empty ? { border: "1.5px dashed rgba(243,231,201,.35)" } : { background: theme.gems[colour].fill, boxShadow: "0 0 0 1px rgba(42,27,16,.5), 0 2px 3px rgba(0,0,0,.35)", color: ink }}
-      >
-        {empty ? (
-          <span className="flex h-full w-full items-center justify-center" style={{ opacity: 0.28, filter: "grayscale(1)" }}>
-            <GemIcon theme={theme} color={colour} size="52%" />
-          </span>
-        ) : (
-          <GemIcon theme={theme} color={colour} size="52%" mono />
-        )}
+      <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-[var(--cream-2)]/40 bg-black/15 shadow-inner">
+        {empty ? <EmptyCell round size="71%" /> : <GemImage theme={theme} color={colour} size="86%" />}
       </span>
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
@@ -87,14 +42,14 @@ function ChipBody({
           initial={{ scale: 1.4, opacity: 0.4 }}
           animate={{ scale: 1, opacity: 1 }}
           transition={{ duration: 0.2 }}
-          className="gem-chip-badge ch-numeral absolute flex items-center justify-center rounded-full border-2 border-[var(--gilt-dk)] bg-[#e8dcc0] text-[var(--ink)]"
-          style={{ right: "-10%", bottom: "-8%" }}
+          className="gem-chip-badge ch-numeral absolute flex items-center justify-center rounded-full border-2 border-[var(--gilt)] bg-[var(--parchment)] text-[var(--ink)]"
+          style={{ right: "-6%", bottom: "-6%" }}
         >
           {count}
         </motion.span>
       </AnimatePresence>
       {picked > 0 && (
-        <span className="gem-chip-badge absolute -left-[10%] -top-[8%] flex items-center justify-center rounded-full bg-[var(--gilt)] font-bold text-[var(--ink)]">
+        <span className="gem-chip-badge absolute -left-[6%] -top-[6%] flex items-center justify-center rounded-full bg-[var(--gilt)] font-bold text-[var(--ink)]">
           {picked}
         </span>
       )}
@@ -122,11 +77,6 @@ function whyNot(count: number, picked: number, draftLength: number): string | nu
 /**
  * One pile. Its own component so it can claim a flight anchor - tokens taken and tokens
  * returned animate between this pile and a player panel, and a hook cannot live in a `map`.
- *
- * "Poker-chip tokens. Stack depth shows how many are left; the count badge gives the exact
- * number." A single flat circle told you the count only by reading it; a pile of 7 and a pile
- * of 1 looked identical until you did. A few offset edges behind the top chip make "there's a
- * lot left" or "this is nearly gone" a glance rather than a read.
  */
 function TokenPile({
   theme,
@@ -161,7 +111,7 @@ function TokenPile({
           title={reason ?? undefined}
           className={`relative block h-full w-full rounded-full transition ${clickable ? "hover:scale-105" : ""} disabled:opacity-35`}
         >
-          <ChipBody theme={theme} colour={colour} count={count} picked={picked} depth={stackDepth(count)} />
+          <ChipBody theme={theme} colour={colour} count={count} picked={picked} />
         </button>
       </div>
     </div>
@@ -175,7 +125,7 @@ function GoldPile({ theme, count }: { readonly theme: ThemePack; readonly count:
   return (
     <div className="gem-slot">
       <div className="gem-chip-wrap" ref={anchorRef} title="Gold (joker) - taken only by reserving a card">
-        <ChipBody theme={theme} colour="gold" count={count} picked={0} depth={stackDepth(count)} />
+        <ChipBody theme={theme} colour="gold" count={count} picked={0} />
       </div>
     </div>
   );
