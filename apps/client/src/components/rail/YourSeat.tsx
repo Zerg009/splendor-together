@@ -6,6 +6,7 @@ import { useAnchor } from "../../lib/anchors.js";
 import { cardArtUrl } from "../../lib/artPack.js";
 import { BAR_H, BAR_W, columnHeight, columnsForBonus, groupByBonus, stripForColumn } from "../../lib/bonusColumns.js";
 import { anchors } from "../../lib/flight.js";
+import { useElementWidth } from "../../lib/hooks.js";
 import { DevCard } from "../DevCard.js";
 import { GemIcon, GemImage } from "../GemIcon.js";
 import { MiniCard } from "./MiniCard.js";
@@ -108,6 +109,17 @@ function ReservedSlots({
  * above it - specs/09's header is "above each group," i.e. once per colour, not once per column,
  * so a colour's second and later (overflow) columns pass `showHeader={false}` and get a blank
  * spacer instead, to stay aligned with the columns that do have one.
+ *
+ * `cardWidth`/`cardHeight` are the actual on-screen size to render at - a user found the fixed
+ * `BAR_W` (52px) left most of the rail's own width unused and asked for these bigger, adaptive to
+ * the rail's actual (measured) width, same as `ReservedSlots` above. Unlike that row, this one
+ * can't just be `flex-1` + `aspect-ratio`: `stripForColumn`/`columnHeight` (bonusColumns.ts) stack
+ * overflow cards with an absolute `top: i * strip` pixel offset computed ahead of render, which a
+ * pure-CSS size can't feed. `scale` (actual width / the base `BAR_W` those functions were tuned
+ * against) carries the *measured* size into that otherwise-unchanged base-unit math, rather than
+ * reworking `stripForColumn`/`columnHeight` themselves into some size-agnostic unit - they stay
+ * exactly as tested (`bonusColumns.test.ts`'s own assertions are all relative, e.g. "tightens as a
+ * column fills," so rescaling their output doesn't touch anything those tests actually check).
  */
 function BonusColumn({
   theme,
@@ -116,6 +128,8 @@ function BonusColumn({
   totalCount,
   showHeader,
   onHover,
+  cardWidth,
+  cardHeight,
 }: {
   readonly theme: ThemePack;
   readonly colour: (typeof GEM_COLORS)[number];
@@ -125,8 +139,11 @@ function BonusColumn({
   readonly totalCount: number;
   readonly showHeader: boolean;
   readonly onHover: (cardId: string | null) => void;
+  readonly cardWidth: number;
+  readonly cardHeight: number;
 }) {
-  const strip = stripForColumn(cards.length);
+  const scale = cardWidth / BAR_W;
+  const strip = stripForColumn(cards.length) * scale;
   return (
     <div className="flex flex-col items-center gap-0.5">
       {showHeader ? (
@@ -141,10 +158,10 @@ function BonusColumn({
         <span
           aria-hidden="true"
           className="block rounded border border-dashed border-[var(--cream)]/25"
-          style={{ width: BAR_W, height: BAR_H }}
+          style={{ width: cardWidth, height: cardHeight }}
         />
       ) : (
-        <div className="relative shrink-0" style={{ width: BAR_W, height: columnHeight(cards.length) }}>
+        <div className="relative shrink-0" style={{ width: cardWidth, height: columnHeight(cards.length) * scale }}>
           {cards.map((card, i) => (
             <div
               key={card.id}
@@ -157,9 +174,9 @@ function BonusColumn({
               // black border on card thumbnails specifically so a strip doesn't blend into a
               // similarly dark painting behind it.
               className="absolute left-0 overflow-hidden rounded border border-black shadow-sm transition hover:-translate-y-1 focus:-translate-y-1 focus:outline-none focus:ring-2 focus:ring-[var(--gilt)]"
-              style={{ top: i * strip, width: BAR_W, height: BAR_H, background: theme.cardFace, zIndex: i }}
+              style={{ top: i * strip, width: cardWidth, height: cardHeight, background: theme.cardFace, zIndex: i }}
             >
-              <MiniCard theme={theme} cardId={card.id} width={BAR_W} />
+              <MiniCard theme={theme} cardId={card.id} width={cardWidth} />
             </div>
           ))}
         </div>
@@ -184,7 +201,17 @@ function BonusColumn({
  * much width as its five (mostly empty, dashed) placeholder groups needed and sat shrink-wrapped
  * against the left edge - `justify-between` had no slack to spread them across, the same shape
  * of bug the reserved-card row (`ReservedSlots`, above) and its own header column both had.
+ *
+ * `useElementWidth` measures this row's own actual rendered width, to size every colour's
+ * cards from it - a user found the fixed `BAR_W` left most of that width unused once `w-full`
+ * fixed the spreading bug above, and separately asked to shrink the gap between colour groups
+ * (`GROUP_GAP` below) in favour of bigger cards rather than leaving it as spacing. Always exactly
+ * `GEM_COLORS.length` groups share the row regardless of any one colour's own overflow columns -
+ * a colour with several columns just packs more of the same per-card width into its own group,
+ * `overflow-x-auto` remaining the fallback for the point where that no longer fits.
  */
+const GROUP_GAP = 4; // px - gap-1, tightened from gap-1.5's 6px to give the cards more of the row.
+
 function BonusColumns({
   player,
   theme,
@@ -195,11 +222,22 @@ function BonusColumns({
   readonly tableauRef: (node: HTMLElement | null) => void;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
+  const [measureRef, rowWidth] = useElementWidth();
   const owned = player.purchased.map(cardById);
   const byColour = groupByBonus(owned);
 
+  const totalGap = (GEM_COLORS.length - 1) * GROUP_GAP;
+  const cardWidth = rowWidth > 0 ? Math.max(BAR_W, (rowWidth - totalGap) / GEM_COLORS.length) : BAR_W;
+  const cardHeight = rowWidth > 0 ? cardWidth / 0.7 : BAR_H;
+
   return (
-    <div ref={tableauRef} className="relative flex w-full items-start justify-between gap-1.5 overflow-x-auto">
+    <div
+      ref={(node) => {
+        tableauRef(node);
+        measureRef(node);
+      }}
+      className="relative flex w-full items-start justify-between gap-1 overflow-x-auto"
+    >
       {GEM_COLORS.map((colour) => {
         const cards = byColour.get(colour) ?? [];
         const columns = columnsForBonus(cards);
@@ -216,6 +254,8 @@ function BonusColumns({
                 totalCount={cards.length}
                 showHeader={i === 0}
                 onHover={setPreview}
+                cardWidth={cardWidth}
+                cardHeight={cardHeight}
               />
             ))}
           </div>

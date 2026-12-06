@@ -18,6 +18,17 @@ const TONE_STYLES: Record<TurnPrompt["tone"], string> = {
   urgent: "bg-[var(--oxblood)] text-[var(--cream)]",
 };
 
+const SIZE_STYLES = {
+  compact: { body: "px-2 py-0.5", text: "text-xs" },
+  normal: { body: "px-3 py-1.5", text: "text-sm" },
+  // The desktop floating duplicate (`Board.tsx`) moved below the baize's dashed "stitching"
+  // hairline, into the open felt, and a user asked for it "at least 1.5x" bigger once it had
+  // the room - text-2xl/px-4 py-2 was the first attempt, but read as too big once seen live;
+  // one step down on both the text size and the padding still reads clearly larger than
+  // `normal` (1.25rem/20px vs 0.875rem/14px) without dominating the board.
+  large: { body: "px-3 py-1.5", text: "text-xl" },
+} as const;
+
 /**
  * The one-line "here is what you can do" banner, built from legal actions only.
  *
@@ -27,25 +38,20 @@ const TONE_STYLES: Record<TurnPrompt["tone"], string> = {
  * below it). `PhoneBoard`'s sticky top bar is the other caller and still wants the full version,
  * so this stays opt-in rather than becoming the only behaviour.
  *
- * `compact` shrinks the padding/text a size down - the same floating duplicate needs to fit
- * entirely above the baize panel's own dashed "stitching" hairline (`.board-baize::before`), a
- * band only about 20px tall between the screen's own edge and that line; the normal size (built
- * for a full-width sticky bar on a phone, not a small floating badge) is taller than that band on
- * its own.
+ * `size` picks from `SIZE_STYLES` above; `PhoneBoard` always wants `"normal"` (the default).
  */
 export function ActionPrompt({
   prompt,
   headlineOnly = false,
-  compact = false,
+  size = "normal",
 }: {
   readonly prompt: TurnPrompt;
   readonly headlineOnly?: boolean;
-  readonly compact?: boolean;
+  readonly size?: keyof typeof SIZE_STYLES;
 }) {
+  const sizing = SIZE_STYLES[size];
   return (
-    <div
-      className={`flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 rounded-lg ${compact ? "px-2 py-0.5" : "px-3 py-1.5"} ${TONE_STYLES[prompt.tone]}`}
-    >
+    <div className={`flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 rounded-lg ${sizing.body} ${TONE_STYLES[prompt.tone]}`}>
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={prompt.headline}
@@ -53,7 +59,7 @@ export function ActionPrompt({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 4 }}
           transition={{ duration: 0.15 }}
-          className={`font-bold ${compact ? "text-xs" : "text-sm"}`}
+          className={`font-bold ${sizing.text}`}
         >
           {prompt.headline}
         </motion.span>

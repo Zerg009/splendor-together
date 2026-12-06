@@ -455,11 +455,14 @@ export function Board({
             here even though this is `position: fixed` (viewport-relative, not board-screen-
             relative): it's identical on the screen's left and right edges, so it shifts both
             ends of the baize column's true span by the same amount and cancels out of the
-            midpoint. Sits at `top-0.5` (2px), `compact`-sized (see ActionPrompt), so the whole
-            pill fits above the baize panel's own dashed "stitching" hairline
-            (`.board-baize::before`, 9px further inset still) rather than straddling it - the
-            normal size is taller than the ~20px band available between the screen's own edge
-            and that line. */}
+            midpoint.
+
+            `top-7` (28px) sits it just past the baize panel's own dashed "stitching" hairline
+            (`.board-baize::before`, 9px inset into a panel whose own top edge lands around 12px
+            down - a user first asked for this above that line, in the ~20px sliver between the
+            screen's own edge and it, then asked for it below the line instead, with room to be
+            `"large"`-sized (see ActionPrompt) - inside the open felt there's no tight band to
+            fit into any more. */}
         {!isTablet && !isPhone && (
           // Inline `position`/`zIndex` rather than the Tailwind `fixed`/`z-40` classes:
           // `.board-screen > *` (above) sets every one of this element's direct children to
@@ -470,11 +473,11 @@ export function Board({
           // `.board-grid` and painted first since it comes first in the DOM." Inline styles
           // always win regardless of layer order.
           <div
-            className="pointer-events-none left-0 top-0.5 flex justify-center"
+            className="pointer-events-none left-0 top-7 flex justify-center"
             style={{ position: "fixed", zIndex: 40, right: narrowRail ? 380 : 428 }}
           >
             <div className="pointer-events-auto drop-shadow-lg">
-              <ActionPrompt prompt={prompt} headlineOnly compact />
+              <ActionPrompt prompt={prompt} headlineOnly size="large" />
             </div>
           </div>
         )}
