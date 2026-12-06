@@ -569,15 +569,10 @@ button {
   container-type: size;
 }
 
-.gem-chip-count {
-  font-size: 30cqh;
-  line-height: 1;
-}
-
 .gem-chip-badge {
-  font-size: 11cqh;
-  width: 34cqh;
-  height: 34cqh;
+  font-size: 16cqh;
+  width: 40cqh;
+  height: 40cqh;
 }
 
 /* ---------------------------------------------------------------------------

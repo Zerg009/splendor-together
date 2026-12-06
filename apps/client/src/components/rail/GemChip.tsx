@@ -73,7 +73,7 @@ export function GemChip({
           height: badgeMin,
           right: -diameter * 0.1,
           bottom: -diameter * 0.08,
-          fontSize: Math.round(badgeMin * 0.58),
+          fontSize: Math.round(badgeMin * 0.58) + 2,
           padding: "0 4px",
         }}
       >

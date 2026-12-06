@@ -26,10 +26,15 @@ function regularPolygon(sides: number, rotationDeg: number): string {
  * isn't a regular polygon. Previously a star, which a player reported as genuinely confusing in
  * play ("idk which is which and the gold is star for some reason") - a star reads as a rating
  * or a favourite, not a lump of a precious metal.
+ *
+ * Rescaled and recentred (was a ~16x14 blob centred around (12.5, 11.8)) to a ~19x16 blob
+ * centred on the viewBox's own (12, 12) - the other five, `regularPolygon`'s own circles of
+ * radius 10, fill the viewBox edge to edge, so the nugget's noticeably smaller original footprint
+ * read as adrift inside its own chip once seen next to them, not just small.
  */
 const NUGGET_PATH =
-  "M5.5 13.2 C4.6 10.4 6.1 7.4 9 6.1 C11.3 5.1 14.1 5 16.6 6.3 C19.4 7.8 20.4 10.9 19.1 13.8" +
-  " C17.9 16.5 14.9 18.6 11.8 18.2 C8.5 17.8 6.5 16.1 5.5 13.2 Z";
+  "M3.6 13.7 C2.5 10.3 4.3 6.7 7.8 5.2 C10.6 4 13.9 3.8 16.9 5.4 C20.3 7.2 21.5 10.9 19.9 14.4" +
+  " C18.5 17.6 14.9 20.2 11.2 19.7 C7.2 19.2 4.8 17.2 3.6 13.7 Z";
 
 const GEMS: Record<string, GemVisual> = {
   diamond: { fill: "#f8fafc", accent: "#64748b", shapeName: "rhombus", path: regularPolygon(4, -90) },
