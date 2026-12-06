@@ -18,8 +18,16 @@ const TONE_STYLES: Record<TurnPrompt["tone"], string> = {
   urgent: "bg-[var(--oxblood)] text-[var(--cream)]",
 };
 
-/** The one-line "here is what you can do" banner, built from legal actions only. */
-export function ActionPrompt({ prompt }: { readonly prompt: TurnPrompt }) {
+/**
+ * The one-line "here is what you can do" banner, built from legal actions only.
+ *
+ * `headlineOnly` drops the options/hint spans, keeping just the tone chrome and the headline -
+ * for the desktop floating duplicate (`Board.tsx`) a user asked to show only whose turn it is,
+ * not what they can do with it (that detail already lives in the rail's full `ActionCard`, right
+ * below it). `PhoneBoard`'s sticky top bar is the other caller and still wants the full version,
+ * so this stays opt-in rather than becoming the only behaviour.
+ */
+export function ActionPrompt({ prompt, headlineOnly = false }: { readonly prompt: TurnPrompt; readonly headlineOnly?: boolean }) {
   return (
     <div className={`flex flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 rounded-lg px-3 py-1.5 ${TONE_STYLES[prompt.tone]}`}>
       <AnimatePresence mode="wait" initial={false}>
@@ -34,10 +42,10 @@ export function ActionPrompt({ prompt }: { readonly prompt: TurnPrompt }) {
           {prompt.headline}
         </motion.span>
       </AnimatePresence>
-      {prompt.options.length > 0 && (
+      {!headlineOnly && prompt.options.length > 0 && (
         <span className="text-xs opacity-90">{prompt.options.map((o) => o.label).join(" · ")}</span>
       )}
-      {prompt.hint !== undefined && <span className="text-xs italic opacity-80">{prompt.hint}</span>}
+      {!headlineOnly && prompt.hint !== undefined && <span className="text-xs italic opacity-80">{prompt.hint}</span>}
     </div>
   );
 }

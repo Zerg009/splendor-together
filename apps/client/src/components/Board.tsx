@@ -457,7 +457,7 @@ export function Board({
           // always win regardless of layer order.
           <div className="pointer-events-none inset-x-0 top-3 flex justify-center" style={{ position: "fixed", zIndex: 40 }}>
             <div className="pointer-events-auto drop-shadow-lg">
-              <ActionPrompt prompt={prompt} />
+              <ActionPrompt prompt={prompt} headlineOnly />
             </div>
           </div>
         )}
