@@ -86,6 +86,34 @@ function StillNeed({ theme, shortfall }: { readonly theme: ThemePack; readonly s
   );
 }
 
+/**
+ * A hover-only supplement to `StillNeed`'s persistent corner badge, for a user who found that
+ * corner easy to miss and asked for something closer to where they're already looking. Floats
+ * above the card, in the outer `motion.div` rather than inside the button's own
+ * `overflow-hidden` face - the whole point is to sit clear of the card, not clip into it.
+ * Desktop only (`.shortfall-tooltip`, styles.css's `(hover: hover)` rule): there's no pointer to
+ * hover with on a touchscreen, and the corner badge already covers that case there.
+ */
+function ShortfallTooltip({ theme, shortfall }: { readonly theme: ThemePack; readonly shortfall: Shortfall }) {
+  const colours = GEM_COLORS.filter((c) => (shortfall.byColor[c] ?? 0) > 0);
+  return (
+    <div className="shortfall-tooltip pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2">
+      <div className="parchment-surface flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--gilt)]/70 px-2.5 py-1.5 text-xs text-[var(--ink)] shadow-lg">
+        <span className="ch-label text-[10px] opacity-70">you're missing</span>
+        {colours.map((c) => (
+          <span key={c} className="inline-flex items-center gap-0.5 font-semibold">
+            <GemIcon theme={theme} color={c} size={13} />
+            {shortfall.byColor[c]}
+          </span>
+        ))}
+      </div>
+      {/* A small downward tail, so the bubble visibly belongs to the card beneath it rather
+          than reading as an unrelated floating label. */}
+      <div className="-mt-1 mx-auto h-2 w-2 rotate-45 border-b border-r border-[var(--gilt)]/70 bg-[var(--parchment)]" />
+    </div>
+  );
+}
+
 export function DevCard({
   card,
   theme,
@@ -218,6 +246,7 @@ export function DevCard({
           )}
         </div>
       </button>
+      {dimmed && shortfall !== null && <ShortfallTooltip theme={theme} shortfall={shortfall} />}
     </motion.div>
   );
 }

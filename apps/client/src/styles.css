@@ -491,6 +491,24 @@ button {
 }
 
 /*
+ * The shortfall hover tooltip (DevCard.tsx's `ShortfallTooltip`) - a supplement to the corner
+ * `StillNeed` badge, for a user who found that corner easy to miss. Desktop only: `(hover: hover)`
+ * is false on a touchscreen (no pointer to hover with there in the first place, and the corner
+ * badge already covers that case on its own), so the plain `display: none` default is this
+ * tooltip's only behaviour anywhere else. Written as plain CSS rather than stacked Tailwind
+ * variants (`[@media(hover:hover)]:group-hover:*`) to avoid relying on exactly how far Tailwind's
+ * arbitrary-variant stacking goes in this build.
+ */
+.shortfall-tooltip {
+  display: none;
+}
+@media (hover: hover) {
+  .dev-card:hover .shortfall-tooltip {
+    display: block;
+  }
+}
+
+/*
  * The header band, specs/06: height .19 of the card, opaque parchment gradient, 1px bottom
  * hairline. `cqh` here is the card's own height (card-level `container-type: size`, see
  * `.dev-card` above) - same unit `.card-points`'s numeral already sizes from.
