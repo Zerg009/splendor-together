@@ -178,6 +178,12 @@ function BonusColumn({
  * `tableauRef` is claimed by the parent `YourSeat`, on this always-mounted row - the same anchor
  * used to be claimed a second time, unconditionally, right here, which is what let it race
  * against the bonus-pill row's own claim for the same name.
+ *
+ * `w-full` on the root matters even though `justify-between` is already there: this row's own
+ * parent is a plain flex row with one child, so without `w-full` the row only ever claimed as
+ * much width as its five (mostly empty, dashed) placeholder groups needed and sat shrink-wrapped
+ * against the left edge - `justify-between` had no slack to spread them across, the same shape
+ * of bug the reserved-card row (`ReservedSlots`, above) and its own header column both had.
  */
 function BonusColumns({
   player,
@@ -193,7 +199,7 @@ function BonusColumns({
   const byColour = groupByBonus(owned);
 
   return (
-    <div ref={tableauRef} className="relative flex items-start justify-between gap-1.5 overflow-x-auto">
+    <div ref={tableauRef} className="relative flex w-full items-start justify-between gap-1.5 overflow-x-auto">
       {GEM_COLORS.map((colour) => {
         const cards = byColour.get(colour) ?? [];
         const columns = columnsForBonus(cards);
