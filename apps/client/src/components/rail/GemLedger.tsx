@@ -1,93 +1,113 @@
 import type { ThemePack } from "@splendor/art";
-import { TOKEN_COLORS, type TokenColor } from "@splendor/engine";
+import { GEM_COLORS, TOKEN_COLORS } from "@splendor/engine";
 import type { RedactedPlayer } from "@splendor/protocol";
-import { GemIcon } from "../GemIcon.js";
+import { CardTile } from "./CardTile.js";
+import { GemChip } from "./GemChip.js";
+
+/** `fz` from the brief's own `reference/panel.py`: scale by `k`, but never below `lo`. */
+function fz(px: number, k: number, lo: number): number {
+  return Math.max(lo, Math.round(px * k));
+}
 
 /**
- * A plain number on a solid gem-coloured ground - no silhouette, no border ring. The reference
- * image the user pointed at draws both the opponent ledger's rows this way (a user request,
- * replacing the pill-with-icon treatment `CostDisc` uses elsewhere): this ledger is small and
- * dense enough across six columns that the colour alone, read against the column's own header
- * icon just above, is clearer than packing an icon into the same few pixels as the number.
- * `round` tells bonus cards (card-shaped) and loose gems (poker-chip disc) apart - the one piece
- * of the design's shape grammar this still keeps. The bonus chip is a true rectangle, not a
- * square - a second user request, after the first pass used the same square footprint for both:
- * a card is taller than it is wide, so a narrower-than-tall shape reads as "card" at a glance
- * the way an actual square doesn't, regardless of what DESIGN.md's own prose calls it.
- * Builds its own empty (dashed, zero) state rather than delegating to `SeatPieces.tsx`'s
- * `EmptyCell`, so the dashed placeholder is the same rectangle as the filled chip, not a square.
+ * PLAYER_PANEL_A.md's "cards ledger": a 6-column grid (5 gem colours, then an empty cell) so
+ * this row's columns line up exactly with `GemsTray`'s own 6 columns below - "the sapphire tile
+ * sits directly above the sapphire chip" is the entire point of the two-ledger split, replacing
+ * the old `ColorCount`, which drew bonus cards and loose gems as the same flat-colour-fill shape.
+ *
+ * `tableauRef` keeps claiming the seat's `tableau` flight anchor, same role it always had.
  */
-function ColorCount({
+export function CardsLedger({
+  player,
   theme,
-  color,
-  count,
-  round,
+  k,
+  tableauRef,
 }: {
+  readonly player: RedactedPlayer;
   readonly theme: ThemePack;
-  readonly color: TokenColor;
-  readonly count: number;
-  readonly round: boolean;
+  readonly k: number;
+  readonly tableauRef: (node: HTMLElement | null) => void;
 }) {
-  // Scaled 1.5x from the first pass (15px / 17x12) - a user found this ledger still too small
-  // to fit the room the rail column actually gives it.
-  const shapeClass = round ? "h-[23px] w-[23px] rounded-full" : "h-[26px] w-[18px] rounded-[3px]";
-  if (count <= 0) {
-    return <span aria-hidden="true" className={`block border border-dashed border-[var(--ink)]/30 ${shapeClass}`} />;
-  }
-  const ink = color === "diamond" || color === "gold" ? "var(--ink)" : "#ffffff";
+  const tileWidth = Math.round(46 * k);
+  return (
+    <div className="flex flex-col" style={{ gap: fz(6, k, 4) }}>
+      <div className="flex items-baseline" style={{ gap: fz(7, k, 5) }}>
+        <span className="ch-label text-[var(--ink)]/70" style={{ fontSize: fz(11.5, k, 10.5) }}>
+          cards
+        </span>
+        <span className="italic text-[var(--ink)]/60" style={{ fontSize: fz(12, k, 11) }}>
+          permanent discount
+        </span>
+      </div>
+      <div ref={tableauRef} className="grid grid-cols-6 items-end justify-items-center" style={{ paddingTop: fz(6, k, 4) }}>
+        {GEM_COLORS.map((c) => (
+          <CardTile key={c} theme={theme} color={c} count={player.bonuses[c]} width={tileWidth} />
+        ))}
+        <span aria-hidden="true" />
+      </div>
+    </div>
+  );
+}
+
+/** "N / 10", gilt + " · at the limit" once full - PLAYER_PANEL_A.md's own exact wording, a
+ *  simpler two-state version of `YourSeat.tsx`'s own three-state (plain/gilt/oxblood-return-N)
+ *  pill: an opponent's panel only ever needs to say "they're full," not prompt a discard. */
+function HandTotal({ total, k }: { readonly total: number; readonly k: number }) {
+  const atLimit = total >= 10;
   return (
     <span
-      className={`ch-numeral flex items-center justify-center text-[15px] leading-none ${shapeClass}`}
-      style={{ background: theme.gems[color].fill, color: ink }}
+      className={`ch-body font-extrabold ${atLimit ? "text-[var(--gilt-dk)]" : "text-[var(--ink)]/80"}`}
+      style={{ fontSize: fz(13.5, k, 12) }}
     >
-      {count}
+      {total}
+      <span className="font-medium text-[var(--ink)]/60"> / 10{atLimit ? " · at the limit" : ""}</span>
     </span>
   );
 }
 
 /**
- * An opponent's ledger: a fixed 6-column grid (the 5 gems, then gold), bonus cards owned on top
- * and loose gems held below, so every colour sits in the same column whether or not it's the one
- * you're currently comparing. Gold has no bonus row of its own - it is never a permanent
- * discount - so that cell is left as plain space rather than a dashed zero, which would claim a
- * currency that doesn't exist.
- *
- * The flight anchors for this seat's tokens/bonuses are claimed by the parent `OpponentSeat`,
- * not here - every anchor for a seat is claimed in exactly one place now, so the ref callbacks
- * just land wherever this component happens to put the right element.
+ * PLAYER_PANEL_A.md's "gems tray": the same 6-column grid as `CardsLedger` above it, but on a
+ * dark recessed surface with poker-chip gems instead of paper tiles - the jewel half of the two
+ * ledgers. `tokensRef` keeps claiming the seat's `tokens` flight anchor.
  */
-export function GemLedger({
+export function GemsTray({
   player,
   theme,
+  k,
   tokensRef,
-  tableauRef,
 }: {
   readonly player: RedactedPlayer;
   readonly theme: ThemePack;
+  readonly k: number;
   readonly tokensRef: (node: HTMLElement | null) => void;
-  readonly tableauRef: (node: HTMLElement | null) => void;
 }) {
+  const chipDiameter = Math.round(36 * k);
+  const total = TOKEN_COLORS.reduce((n, c) => n + player.tokens[c], 0);
   return (
-    <div className="flex flex-col gap-0.5">
-      {/* Which column is which colour, named once at the top rather than re-reading it off
-          every chip below - the chips themselves carry colour and shape, not a label. */}
-      <div className="grid grid-cols-6 items-center justify-items-center gap-1" aria-hidden="true">
-        {TOKEN_COLORS.map((c) => (
-          <GemIcon key={c} theme={theme} color={c} size={16} />
-        ))}
+    <div
+      className="flex flex-col"
+      style={{
+        background: "linear-gradient(180deg,#24120b,#341c10)",
+        borderRadius: fz(12, k, 8),
+        padding: `${fz(8, k, 6)}px ${fz(10, k, 8)}px ${fz(12, k, 8)}px`,
+        gap: fz(8, k, 6),
+        boxShadow: "inset 0 4px 10px rgba(0,0,0,.75),inset 0 0 0 1px rgba(0,0,0,.6),0 0 0 1px rgba(122,90,34,.75),0 1px 0 rgba(255,240,200,.35)",
+      }}
+    >
+      <div className="flex items-baseline justify-between">
+        <span className="flex items-baseline" style={{ gap: fz(7, k, 5) }}>
+          <span className="ch-label text-[var(--cream-2)]" style={{ fontSize: fz(11.5, k, 10.5) }}>
+            gems
+          </span>
+          <span className="italic text-[var(--cream-2)]" style={{ fontSize: fz(12, k, 11) }}>
+            spend now
+          </span>
+        </span>
+        <HandTotal total={total} k={k} />
       </div>
-      <div ref={tableauRef} className="grid grid-cols-6 items-center justify-items-center gap-1">
-        {TOKEN_COLORS.map((c) =>
-          c === "gold" ? (
-            <span key={c} aria-hidden="true" className="block h-[26px] w-[18px]" />
-          ) : (
-            <ColorCount key={c} theme={theme} color={c} count={player.bonuses[c]} round={false} />
-          ),
-        )}
-      </div>
-      <div ref={tokensRef} className="grid grid-cols-6 items-center justify-items-center gap-1">
+      <div ref={tokensRef} className="grid grid-cols-6 items-center justify-items-center">
         {TOKEN_COLORS.map((c) => (
-          <ColorCount key={c} theme={theme} color={c} count={player.tokens[c]} round />
+          <GemChip key={c} theme={theme} color={c} count={player.tokens[c]} diameter={chipDiameter} />
         ))}
       </div>
     </div>

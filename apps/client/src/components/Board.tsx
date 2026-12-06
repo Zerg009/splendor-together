@@ -580,6 +580,7 @@ export function Board({
               me={me}
               roomCode={roomCode}
               unreadChat={unreadChat}
+              narrowRail={narrowRail}
               onLeave={() => {
                 if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
               }}

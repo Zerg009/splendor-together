@@ -30,6 +30,7 @@ export function PlayerRail({
   selectedReservedId,
   onSelectReserved,
   actionPanel,
+  narrowRail,
 }: {
   readonly view: PlayerView;
   readonly theme: ThemePack;
@@ -44,7 +45,23 @@ export function PlayerRail({
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
   readonly actionPanel: ReactNode;
+  /** Below 1600px wide (`Board.tsx`'s own breakpoint) - PLAYER_PANEL_A.md's sizes table: full
+   *  size everywhere except "rail with 2+ opponents at 1366x768," which this and the opponent
+   *  count below are what that condition actually means in code. */
+  readonly narrowRail: boolean;
 }) {
+  const opponentCount = view.players.length - 1;
+  // PLAYER_PANEL_A.md's own sizes table names k=1 (full) for "2-player rail," but a measured
+  // full-size opponent panel (300px) didn't actually fit the rail's own measured budget for one
+  // opponent (260px) at a 1366x768-ish window - the brief's own "about 285" full-size height
+  // target already doesn't clear that budget either, so this isn't a one-off implementation
+  // slip to chase, it's the real height cost of stacking header+ledger+tray+footer vertically.
+  // A user chose "shrink the tile/chip size a little" over tightening padding or dropping the
+  // footer line - .88 is empirically what closes that gap at this width, not a number the brief
+  // names (its own table only has 1 and .72); recheck this if the rail's own chrome
+  // (RailHeader/YourSeat/the action panel) ever changes height.
+  const k = narrowRail ? (opponentCount >= 2 ? 0.72 : 0.88) : 1;
+
   return (
     <aside className="board-rail flex min-h-0 flex-col gap-2">
       <RailHeader
@@ -82,6 +99,7 @@ export function PlayerRail({
                 theme={theme}
                 isActive={p.seat === view.active}
                 log={view.log}
+                k={k}
               />
             </div>
           ))}
