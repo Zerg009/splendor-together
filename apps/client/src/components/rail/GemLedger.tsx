@@ -1,7 +1,7 @@
 import type { ThemePack } from "@splendor/art";
-import { GEM_COLORS, TOKEN_COLORS, type GemColor } from "@splendor/engine";
+import { GEM_COLORS, TOKEN_COLORS, type Card, type GemColor, cardById } from "@splendor/engine";
 import type { RedactedPlayer } from "@splendor/protocol";
-import { GemIcon } from "../GemIcon.js";
+import { GemImage } from "../GemIcon.js";
 import { GemChip } from "./GemChip.js";
 
 /** `fz` from the brief's own `reference/panel.py`: scale by `k`, but never below `lo`. */
@@ -18,54 +18,75 @@ function trayInset(k: number): number {
 }
 
 /**
- * One colour's owned-card count: an icon + the number, then a short fan of overlapping mini
- * "card" strips below (reusing `reference/panel.py`'s own `card_tally` formula - the one part of
- * the brief's three sketched variants that's actually *shorter* than `CardTile`'s paper
- * rectangle). A user found `CardTile` itself too tall for the opponent panel and pointed at this
- * flatter treatment instead; kept the fan rather than just shrinking `CardTile` further, since
- * what they asked to keep ("the gems as they are") only makes sense next to something this much
- * shorter, not a smaller version of the same tall shape.
+ * One owned card's own bar - `reference/PlayerPanel.dc.html`'s exact `band()` markup (variant
+ * C's "cards · discount · prestige on each" column, which a user pointed at by reference image
+ * as the exact look to copy, overriding variant A's own taller `CardTile`/`ctile()` this ledger
+ * started with - a card that tall, once seen live, read as too big next to the gem chips below).
+ * A wide, short pill rather than a portrait card: this card's own prestige on the left (blank
+ * for a 0-point card, never a written "0" - the shape grammar's own zero rule), the bonus gem's
+ * photograph on the right, a bottom edge in the gem's colour.
  */
-function CardCount({ theme, color, count, k }: { readonly theme: ThemePack; readonly color: GemColor; readonly count: number; readonly k: number }) {
-  const barHeight = fz(18, k, 14);
-  const barWidth = Math.round(barHeight * 0.78);
-  const overlap = Math.round(barWidth * 0.5);
+function CardBand({ theme, color, points, k }: { readonly theme: ThemePack; readonly color: GemColor; readonly points: number; readonly k: number }) {
+  const width = Math.round(50 * Math.max(k, 0.88));
+  const height = Math.max(14, Math.round(15 * k));
   const edge = color === "diamond" ? "#a99f90" : theme.gems[color].fill;
   return (
-    <div className="flex flex-col items-center" style={{ gap: fz(4, k, 3) }}>
-      <div className="flex items-center" style={{ gap: fz(4, k, 3) }}>
-        <GemIcon theme={theme} color={color} size={fz(14, k, 11)} />
-        <span className="ch-numeral" style={{ fontSize: fz(20, k, 15), color: count > 0 ? "var(--ink)" : "rgba(90,68,48,.45)" }}>
-          {count}
+    <span
+      className="flex items-center justify-between"
+      style={{
+        width,
+        height,
+        padding: "0 4px",
+        boxSizing: "border-box",
+        borderRadius: 3,
+        background: "linear-gradient(180deg,#faf3e4,#e9dcbd)",
+        borderBottom: `3px solid ${edge}`,
+        boxShadow: "0 1px 2px rgba(0,0,0,.45)",
+      }}
+    >
+      <span className="ch-numeral" style={{ fontSize: 12, color: "#2a1b10" }}>
+        {points > 0 ? points : ""}
+      </span>
+      <GemImage theme={theme} color={color} size={11} />
+    </span>
+  );
+}
+
+/** The zero state: same width/height formula as `CardBand`, a dashed outline, no content - the
+ *  shape grammar's own zero rule applied to a bar instead of a tile. */
+function EmptyCardBand({ k }: { readonly k: number }) {
+  const width = Math.round(50 * Math.max(k, 0.88));
+  const height = Math.max(14, Math.round(15 * k));
+  return (
+    <span
+      aria-hidden="true"
+      className="block"
+      style={{ width, height, borderRadius: 3, border: "1px dashed rgba(90,68,48,.4)", boxSizing: "border-box" }}
+    />
+  );
+}
+
+/**
+ * One colour's owned-card column: an icon + the count, then that colour's own cards stacked as
+ * `CardBand`s, highest prestige first - exactly the reference's own `band()`/var_c markup, not a
+ * guess at it. Needs each card's *own* point value, not just the colour's total count
+ * (`player.bonuses[c]`), so this reads `player.purchased` (never redacted - a purchased card is
+ * public the moment it's bought) and looks each one up, the same way `bonusColumns.ts`'s
+ * `groupByBonus` already does for the owned-card strips on your own seat.
+ */
+function CardColumn({ theme, color, cards, k }: { readonly theme: ThemePack; readonly color: GemColor; readonly cards: readonly Card[]; readonly k: number }) {
+  const sorted = [...cards].sort((a, b) => b.points - a.points);
+  return (
+    <div role="group" aria-label={`${cards.length} ${color} cards`} className="flex flex-col items-start" style={{ gap: fz(6, k, 4) }}>
+      <span className="flex items-center" style={{ gap: fz(4, k, 3) }}>
+        <GemImage theme={theme} color={color} size={fz(18, k, 14)} />
+        <span className="ch-numeral" style={{ fontSize: fz(22, k, 16), color: cards.length > 0 ? "#2a1b10" : "rgba(90,68,48,.45)" }}>
+          {cards.length}
         </span>
-      </div>
-      {count <= 0 ? (
-        <span
-          aria-hidden="true"
-          className="block rounded-[3px]"
-          style={{ width: barWidth, height: barHeight, border: "1px dashed rgba(90,68,48,.4)" }}
-        />
-      ) : (
-        <div className="flex items-center">
-          {Array.from({ length: Math.min(count, 8) }, (_, i) => (
-            <span
-              key={i}
-              aria-hidden="true"
-              className="rounded-[3px]"
-              style={{
-                width: barWidth,
-                height: barHeight,
-                marginLeft: i === 0 ? 0 : -overlap,
-                background: "linear-gradient(180deg,#fbf4e3,#efe2c2)",
-                borderBottom: `${Math.max(3, Math.round(barHeight * 0.2))}px solid ${edge}`,
-                boxShadow: "0 0 0 1px rgba(42,27,16,.5),1px 0 2px rgba(0,0,0,.35)",
-                position: "relative",
-                zIndex: i,
-              }}
-            />
-          ))}
-        </div>
-      )}
+      </span>
+      <span className="flex flex-col" style={{ gap: 2 }}>
+        {sorted.length === 0 ? <EmptyCardBand k={k} /> : sorted.map((c, i) => <CardBand key={i} theme={theme} color={color} points={c.points} k={k} />)}
+      </span>
     </div>
   );
 }
@@ -94,6 +115,7 @@ export function CardsLedger({
   readonly k: number;
   readonly tableauRef: (node: HTMLElement | null) => void;
 }) {
+  const owned = player.purchased.map(cardById);
   return (
     <div className="flex flex-col" style={{ gap: fz(6, k, 4) }}>
       <div className="flex items-baseline" style={{ gap: fz(7, k, 5) }}>
@@ -101,16 +123,16 @@ export function CardsLedger({
           cards
         </span>
         <span className="italic text-[var(--ink)]/60" style={{ fontSize: fz(12, k, 11) }}>
-          permanent discount
+          discount · prestige on each
         </span>
       </div>
       <div
         ref={tableauRef}
-        className="grid grid-cols-6 items-end justify-items-center"
+        className="grid grid-cols-6 items-start justify-items-center"
         style={{ paddingTop: fz(4, k, 3), paddingInline: trayInset(k) }}
       >
         {GEM_COLORS.map((c) => (
-          <CardCount key={c} theme={theme} color={c} count={player.bonuses[c]} k={k} />
+          <CardColumn key={c} theme={theme} color={c} cards={owned.filter((card) => card.bonus === c)} k={k} />
         ))}
         <span aria-hidden="true" />
       </div>
