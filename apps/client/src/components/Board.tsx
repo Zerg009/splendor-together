@@ -516,6 +516,7 @@ export function Board({
             onSelectReserved={(cardId: string) => {
               if (canAct) setSelection({ kind: "reserved", cardId });
             }}
+            localSelectionActive={selection !== null}
           />
         ) : isPhone ? (
           <PhoneBoard
@@ -580,7 +581,6 @@ export function Board({
               me={me}
               roomCode={roomCode}
               unreadChat={unreadChat}
-              narrowRail={narrowRail}
               onLeave={() => {
                 if (window.confirm("Leave this game and go back to the menu?")) onNewGame();
               }}
@@ -594,6 +594,7 @@ export function Board({
               onSelectReserved={(cardId: string) => {
                 if (canAct) setSelection({ kind: "reserved", cardId });
               }}
+              localSelectionActive={selection !== null}
               actionPanel={docked ? null : actionPanel}
             />
           </div>

@@ -1,14 +1,30 @@
 import type { ThemePack } from "@splendor/art";
 import type { ReactNode } from "react";
 import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
-import { OpponentSeat } from "./OpponentSeat.js";
+import { useElementWidth } from "../../lib/hooks.js";
+import { DetailsSheet } from "./DetailsSheet.js";
+import { OpponentRow } from "./OpponentRow.js";
 import { RailHeader } from "./RailHeader.js";
+import { useOpponentSheet } from "./useOpponentSheet.js";
 import { YourSeat } from "./YourSeat.js";
 
+/** docs/OPPONENT_ROW_V2.md's own two sample points - 420px-wide rail -> k=1, 372px -> k=.84 -
+ *  linearly extended past them rather than hard-switched at a breakpoint, then clamped to a
+ *  sane range, so a rail width between (or beyond) those two samples still scales sensibly. */
+function rowScale(railWidth: number): number {
+  if (railWidth <= 0) return 1;
+  const k = 0.84 + (railWidth - 372) * ((1 - 0.84) / (420 - 372));
+  return Math.min(1.08, Math.max(0.72, k));
+}
+
 /**
- * The rail: your own header, every opponent, your own seat, and the action panel - everything
- * that used to be assembled directly in `Board.tsx`'s JSX, pulled out so that file doesn't also
- * have to carry the rail's own growing internal structure.
+ * The rail: your own header, every opponent as one compact row (`OpponentRow`,
+ * docs/OPPONENT_ROW_V2.md - supersedes the old multi-line `OpponentSeat`/`PLAYER_PANEL_A` card),
+ * your own seat, and the action panel.
+ *
+ * The opponent row's details-sheet state (which seat, if any, is open; hover-peek timers; the
+ * rail's own measured `k` scale) lives in `useOpponentSheet`, shared with `TabletBoard`'s own
+ * 2-column opponents grid rather than duplicated.
  *
  * The action panel itself is built by `Board.tsx`, not here (`actionPanel`, a plain node) -
  * below 1600px wide, on your own turn, specs/03 moves that same panel into a dock inside the
@@ -29,8 +45,8 @@ export function PlayerRail({
   buyableReservedIds,
   selectedReservedId,
   onSelectReserved,
+  localSelectionActive,
   actionPanel,
-  narrowRail,
 }: {
   readonly view: PlayerView;
   readonly theme: ThemePack;
@@ -44,26 +60,17 @@ export function PlayerRail({
   readonly buyableReservedIds: ReadonlySet<string>;
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
+  /** True while the local player has a card/deck mid-selection on the board - one of
+   *  `DetailsSheet`'s two auto-close triggers (the other is the open seat's turn ending). */
+  readonly localSelectionActive: boolean;
   readonly actionPanel: ReactNode;
-  /** Below 1600px wide (`Board.tsx`'s own breakpoint) - PLAYER_PANEL_A.md's sizes table: full
-   *  size everywhere except "rail with 2+ opponents at 1366x768," which this and the opponent
-   *  count below are what that condition actually means in code. */
-  readonly narrowRail: boolean;
 }) {
-  const opponentCount = view.players.length - 1;
-  // PLAYER_PANEL_A.md's own sizes table names k=1 (full) for "2-player rail," but a measured
-  // full-size opponent panel (300px) didn't actually fit the rail's own measured budget for one
-  // opponent (260px) at a 1366x768-ish window - the brief's own "about 285" full-size height
-  // target already doesn't clear that budget either, so this isn't a one-off implementation
-  // slip to chase, it's the real height cost of stacking header+ledger+tray+footer vertically.
-  // A user chose "shrink the tile/chip size a little" over tightening padding or dropping the
-  // footer line - .88 is empirically what closes that gap at this width, not a number the brief
-  // names (its own table only has 1 and .72); recheck this if the rail's own chrome
-  // (RailHeader/YourSeat/the action panel) ever changes height.
-  const k = narrowRail ? (opponentCount >= 2 ? 0.72 : 0.88) : 1;
+  const [railRef, railWidth] = useElementWidth();
+  const k = rowScale(railWidth);
+  const sheet = useOpponentSheet(view, localSelectionActive);
 
   return (
-    <aside className="board-rail flex min-h-0 flex-col gap-2">
+    <aside ref={railRef} className="board-rail flex min-h-0 flex-col gap-2">
       <RailHeader
         roomCode={roomCode}
         round={view.round + 1}
@@ -74,41 +81,43 @@ export function PlayerRail({
         onOpenMenu={onOpenMenu}
       />
 
-      {/* Opponents only, and only this part scrolls. Your own seat sits outside this
-          scrolling ancestor on purpose: its reserved-card preview pops out to the left
-          via `position: absolute`, and a scrolling ancestor forces that overflow to clip
-          even on the axis that was never set to scroll - the exact bug a comment in the
-          previous layout already names once. There is also always exactly one of you, so
-          nothing about "you" ever needed to be part of a scrollable list. */}
-      {/*
-        `flex-initial` (grow:0, shrink:1), not `flex-1`: this list should take exactly the
-        height its own cards need, not claim the rail's whole remaining space and leave your
-        own seat squeezed to its minimum with a blank gap below the last opponent. It still
-        shrinks (and scrolls) rather than overflowing the rail when there genuinely isn't room.
-      */}
-      <div className="flex min-h-0 flex-initial flex-col gap-2 overflow-y-auto">
+      {/* Opponents only, and never the thing that gives: a user found that when the action
+          panel below grows (a buy confirm's payment breakdown), the old `grow shrink` here
+          let this list absorb the squeeze and scroll, while `YourSeat`'s `shrink-0` protected
+          it from giving up anything - backwards, since the opponents are what you need to see
+          to plan around, and your own hand is something you already know. `shrink-0` (no grow
+          either - see `YourSeat`'s wrapper below for where the slack now goes) pins this list to
+          exactly its natural row-sum height at the rail's current `k` scale, so it never scrolls
+          from being squeezed, only from genuinely not fitting at this width's `k` at all (e.g. 3
+          opponents in a very short window) - the same case this always had. */}
+      <div className="flex shrink-0 flex-col gap-1.5">
         {view.players
           .filter((p) => p.seat !== view.seat)
-          .map((p) => (
-            // Keyed on whether this seat is the active one, so the CSS pulse restarts
-            // on each handoff instead of staying stuck in its finished state.
-            <div key={`${p.seat}:${p.seat === view.active}`} className={p.seat === view.active ? "turn-pop" : undefined}>
-              <OpponentSeat
-                player={p}
-                name={names[p.seat] ?? `Seat ${p.seat}`}
-                theme={theme}
-                isActive={p.seat === view.active}
-                log={view.log}
-                k={k}
-              />
-            </div>
-          ))}
+          .map((p) => {
+            const isActive = p.seat === view.active;
+            const isOpen = sheet.open !== null && sheet.open.seat === p.seat;
+            return (
+              // Keyed on whether this seat is the active one, so the CSS pulse restarts
+              // on each handoff instead of staying stuck in its finished state.
+              <div key={`${p.seat}:${isActive}`} ref={sheet.registerRow(p.seat)} className={isActive ? "turn-pop" : undefined} {...sheet.hoverHandlers(p.seat)}>
+                <OpponentRow
+                  player={p}
+                  name={names[p.seat] ?? `Seat ${p.seat}`}
+                  theme={theme}
+                  k={k}
+                  isActive={isActive}
+                  isOpen={isOpen}
+                  onToggle={sheet.onRowClick(p.seat)}
+                />
+              </div>
+            );
+          })}
       </div>
 
       {me !== undefined && (
         <div
           key={`you:${view.active === view.seat}`}
-          className={`grow shrink-0 ${view.active === view.seat ? "turn-pop" : ""}`}
+          className={`flex min-h-0 grow shrink flex-col ${view.active === view.seat ? "turn-pop" : ""}`}
         >
           <YourSeat
             player={me}
@@ -125,7 +134,28 @@ export function PlayerRail({
         </div>
       )}
 
-      {actionPanel}
+      {/* `shrink-0`: a user found the buy-confirm body (payment breakdown, gold toggles) getting
+          squeezed by the old flex-shrink split with the opponents list above, which - combined
+          with `.action-card`'s own `overflow-hidden` - clipped its footer "OR: take 3 different
+          gems..." line almost out of view instead of scrolling it. Never shrinking this fixes
+          that the same way protecting the opponents list does: the slack comes from `YourSeat`
+          now instead (see its wrapper above). */}
+      <div className="shrink-0">{actionPanel}</div>
+
+      {sheet.open !== null && sheet.openPlayer !== undefined && sheet.anchorRect !== null && (
+        <DetailsSheet
+          player={sheet.openPlayer}
+          name={names[sheet.open.seat] ?? `Seat ${sheet.open.seat}`}
+          theme={theme}
+          k={k}
+          log={view.log}
+          anchor={sheet.anchorRect}
+          excludeNode={sheet.openNode}
+          focusCloseOnMount={sheet.open.focusClose}
+          onClose={sheet.close}
+          {...sheet.sheetHoverHandlers}
+        />
+      )}
     </aside>
   );
 }

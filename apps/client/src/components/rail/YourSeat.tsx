@@ -4,7 +4,7 @@ import type { RedactedPlayer } from "@splendor/protocol";
 import { useState } from "react";
 import { useAnchor } from "../../lib/anchors.js";
 import { cardArtUrl } from "../../lib/artPack.js";
-import { BAR_H, BAR_W, columnHeight, columnsForBonus, groupByBonus, stripForColumn } from "../../lib/bonusColumns.js";
+import { BAR_H, BAR_W, columnHeight, columnsForBonus, groupByBonus, MAX_OWN_CARD_W, stripForColumn } from "../../lib/bonusColumns.js";
 import { anchors } from "../../lib/flight.js";
 import { useElementWidth } from "../../lib/hooks.js";
 import { DevCard } from "../DevCard.js";
@@ -56,7 +56,7 @@ function ReservedSlots({
   const mine = player.reserved.flatMap((r) => (r.hidden ? [] : [r.cardId]));
 
   return (
-    <div ref={reserveRef} className="relative flex w-full gap-1.5">
+    <div ref={reserveRef} className="relative flex w-full justify-end gap-1.5">
       {Array.from({ length: maxReserved }, (_, i) => {
         const cardId = mine[i];
         if (cardId === undefined) {
@@ -65,7 +65,7 @@ function ReservedSlots({
               key={`empty-${i}`}
               aria-hidden="true"
               className="block flex-1 rounded border border-dashed border-[var(--cream)]/30"
-              style={{ aspectRatio: "7 / 10" }}
+              style={{ aspectRatio: "7 / 10", maxWidth: MAX_OWN_CARD_W }}
             />
           );
         }
@@ -73,7 +73,7 @@ function ReservedSlots({
           <div
             key={cardId}
             className="flex-1"
-            style={{ aspectRatio: "7 / 10" }}
+            style={{ aspectRatio: "7 / 10", maxWidth: MAX_OWN_CARD_W }}
             onMouseEnter={() => setPreview(cardId)}
             onMouseLeave={() => setPreview((c) => (c === cardId ? null : c))}
             onFocus={() => setPreview(cardId)}
@@ -227,7 +227,7 @@ function BonusColumns({
   const byColour = groupByBonus(owned);
 
   const totalGap = (GEM_COLORS.length - 1) * GROUP_GAP;
-  const cardWidth = rowWidth > 0 ? Math.max(BAR_W, (rowWidth - totalGap) / GEM_COLORS.length) : BAR_W;
+  const cardWidth = rowWidth > 0 ? Math.min(MAX_OWN_CARD_W, Math.max(BAR_W, (rowWidth - totalGap) / GEM_COLORS.length)) : BAR_W;
   const cardHeight = rowWidth > 0 ? cardWidth / 0.7 : BAR_H;
 
   return (
@@ -313,7 +313,11 @@ export function YourSeat({
 
   return (
     <div
-      className={`player-seat leather-panel flex h-full flex-col gap-3 rounded-lg p-3 transition ${
+      // `min-h-0 overflow-y-auto`: the wrapper in `PlayerRail.tsx` now lets this seat shrink
+      // below its natural content height when the action panel below needs the room (see that
+      // file's own comment) - without these, a squeeze would just overflow the leather panel's
+      // own box instead of scrolling inside it.
+      className={`player-seat leather-panel flex h-full min-h-0 flex-col gap-3 overflow-y-auto rounded-lg p-3 transition ${
         isActive ? "leather-panel--active" : ""
       }`}
     >

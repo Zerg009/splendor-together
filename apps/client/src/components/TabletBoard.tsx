@@ -3,7 +3,9 @@ import type { GemColor } from "@splendor/engine";
 import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
 import type { ReactNode } from "react";
 import { RailHeader } from "./rail/RailHeader.js";
-import { OpponentSeat } from "./rail/OpponentSeat.js";
+import { DetailsSheet } from "./rail/DetailsSheet.js";
+import { OpponentRow } from "./rail/OpponentRow.js";
+import { useOpponentSheet } from "./rail/useOpponentSheet.js";
 import { YourSeat } from "./rail/YourSeat.js";
 import { TokenBank } from "./TokenBank.js";
 
@@ -34,6 +36,7 @@ export function TabletBoard({
   buyableReservedIds,
   selectedReservedId,
   onSelectReserved,
+  localSelectionActive,
 }: {
   readonly view: PlayerView;
   readonly theme: ThemePack;
@@ -55,7 +58,9 @@ export function TabletBoard({
   readonly buyableReservedIds: ReadonlySet<string>;
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
+  readonly localSelectionActive: boolean;
 }) {
+  const sheet = useOpponentSheet(view, localSelectionActive);
   return (
     <div className="tablet-board">
       <RailHeader
@@ -74,17 +79,39 @@ export function TabletBoard({
       <div className="tablet-opponents">
         {view.players
           .filter((p) => p.seat !== view.seat)
-          .map((p) => (
-            <OpponentSeat
-              key={p.seat}
-              player={p}
-              name={names[p.seat] ?? `Seat ${p.seat}`}
-              theme={theme}
-              isActive={p.seat === view.active}
-              log={view.log}
-            />
-          ))}
+          .map((p) => {
+            const isActive = p.seat === view.active;
+            const isOpen = sheet.open !== null && sheet.open.seat === p.seat;
+            return (
+              <div key={p.seat} ref={sheet.registerRow(p.seat)} {...sheet.hoverHandlers(p.seat)}>
+                <OpponentRow
+                  player={p}
+                  name={names[p.seat] ?? `Seat ${p.seat}`}
+                  theme={theme}
+                  k={1}
+                  isActive={isActive}
+                  isOpen={isOpen}
+                  onToggle={sheet.onRowClick(p.seat)}
+                />
+              </div>
+            );
+          })}
       </div>
+
+      {sheet.open !== null && sheet.openPlayer !== undefined && sheet.anchorRect !== null && (
+        <DetailsSheet
+          player={sheet.openPlayer}
+          name={names[sheet.open.seat] ?? `Seat ${sheet.open.seat}`}
+          theme={theme}
+          k={1}
+          log={view.log}
+          anchor={sheet.anchorRect}
+          excludeNode={sheet.openNode}
+          focusCloseOnMount={sheet.open.focusClose}
+          onClose={sheet.close}
+          {...sheet.sheetHoverHandlers}
+        />
+      )}
 
       <div className="tablet-baize">
         <div className="tablet-baize-top">

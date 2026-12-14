@@ -1,74 +1,60 @@
 import type { ThemePack } from "@splendor/art";
 import type { GemColor } from "@splendor/engine";
-import { GemImage, GemIcon } from "../GemIcon.js";
+import { GemIcon } from "../GemIcon.js";
 
 /**
- * The "paper" half of PLAYER_PANEL_A.md's two-ledger panel: a permanent card-colour discount,
- * drawn as a printed card stock would be - a light top band carrying the gem, the count large
- * below it - rather than the flat colour-fill number `GemLedger`'s old `ColorCount` used for
- * both cards and gems alike, which is exactly the "share one column grid, same colours, same
- * style of number" problem the brief names. `GemChip` (below) is this tile's "jewel" twin;
- * together they're meant to look like two different kinds of object even shrunk to compact size.
+ * A card owned (permanent discount), drawn as a paper tile - cream face, ink number, the gem on
+ * top, a gem-coloured bottom edge. `GemCoin` (spendable gems) is the dark-tray coin this sits
+ * directly above in `Ledger`; the two shapes, not just two colours, are what makes cards and
+ * gems impossible to confuse at a glance (docs/OPPONENT_ROW_V2.md).
  *
- * All measurements follow the brief's own `ctile` formulas (docs/design/reference/panel.py),
- * driven purely off `width` so the same component serves full, compact and anything the k-scale
- * asks for - no separate size variants to keep in sync.
+ * Diamond's own fill (`--gem-diamond`) is near-white, the same as the tile's own paper - using
+ * it for the bottom edge would vanish into the paper, so diamond borrows its darker `-dk` tone
+ * for that edge instead. Every other colour uses its plain fill.
  */
 export function CardTile({
   theme,
   color,
   count,
-  width = 46,
+  width,
+  height,
 }: {
   readonly theme: ThemePack;
   readonly color: GemColor;
   readonly count: number;
-  readonly width?: number;
+  readonly width: number;
+  readonly height: number;
 }) {
-  const h = Math.round(width * 1.36);
-  const edge = color === "diamond" ? "#a99f90" : theme.gems[color].fill;
-
   if (count <= 0) {
     return (
       <span
         role="img"
         aria-label={`no ${color} cards`}
-        className="grid shrink-0 place-items-center rounded"
-        style={{ width, height: h, border: "1.5px dashed rgba(90,68,48,.42)" }}
+        className="box-border grid place-items-center rounded-[3px] border border-dashed"
+        style={{ width, height, borderColor: "rgba(90,68,48,.45)" }}
       >
-        <span style={{ opacity: 0.28, filter: "grayscale(1)" }}>
-          <GemIcon theme={theme} color={color} size={Math.round(width * 0.4)} />
+        <span style={{ color: "#8c8478", opacity: 0.25 }}>
+          <GemIcon theme={theme} color={color} size={height * 0.3} mono />
         </span>
       </span>
     );
   }
-
-  const bandHeight = Math.round(h * 0.36);
-  const borderWidth = Math.max(3, Math.round(width * 0.07));
-  // The pile hint: one extra offset layer at 2+ cards, a second at 4+ - never more than two,
-  // since the numeral (not the stack depth) is what has to carry a count that can reach 18+.
-  const pileLayers: string[] = [];
-  if (count >= 2) pileLayers.push("3px -3px 0 -1px #e4d6b2");
-  if (count >= 4) pileLayers.push("6px -6px 0 -2px #d3c29a");
-  const boxShadow = [...pileLayers, "0 0 0 1px rgba(42,27,16,.5)", "0 2px 3px rgba(0,0,0,.35)"].join(",");
-
+  const edge = color === "diamond" ? "var(--gem-diamond-dk)" : `var(--gem-${color})`;
   return (
     <span
       role="img"
-      aria-label={`${count} ${color} cards, discount ${count}`}
-      className="relative flex shrink-0 flex-col rounded"
-      style={{ width, height: h, background: "linear-gradient(180deg,#fbf4e3,#efe2c2)", boxShadow }}
+      aria-label={`${count} ${color} card${count === 1 ? "" : "s"}, discount ${count}`}
+      className="box-border flex flex-col items-center justify-center gap-0 rounded-[3px] pt-px"
+      style={{
+        width,
+        height,
+        background: "linear-gradient(180deg,#fffaf0,#efe2c2)",
+        borderBottom: `${Math.max(3, height * 0.12)}px solid ${edge}`,
+        boxShadow: "0 0 0 1px rgba(42,27,16,.55), 0 1px 2px rgba(0,0,0,.35)",
+      }}
     >
-      <span
-        className="box-content grid place-items-center"
-        style={{ height: bandHeight, borderBottom: `${borderWidth}px solid ${edge}` }}
-      >
-        <GemImage theme={theme} color={color} size={Math.round(bandHeight * 0.74)} />
-      </span>
-      <span
-        className="ch-numeral flex-1"
-        style={{ display: "grid", placeItems: "center", fontSize: Math.round(h * 0.34), lineHeight: 1, color: "#2a1b10" }}
-      >
+      <GemIcon theme={theme} color={color} size={height * 0.34} />
+      <span className="ch-numeral leading-[0.95]" style={{ fontSize: height * 0.52, color: "var(--ink)" }}>
         {count}
       </span>
     </span>

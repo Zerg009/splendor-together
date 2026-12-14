@@ -33,24 +33,32 @@ export function ProgressRing({ value, target, size = 56 }: { readonly value: num
 }
 
 /** A seat's prestige, the number a game is actually won on - large, with a small-caps label
- *  underneath rather than beside it, so it reads as a figure first and a label second. */
-export function PrestigeNumeral({ points }: { readonly points: number }) {
+ *  underneath rather than beside it, so it reads as a figure first and a label second. `k` is
+ *  the opponent row's own scale (docs/OPPONENT_ROW_V2.md: 30px numeral / 10px caption at k=1). */
+export function PrestigeNumeral({ points, k = 1 }: { readonly points: number; readonly k?: number }) {
   return (
-    <div className="flex shrink-0 flex-col items-center">
-      <span className="ch-numeral text-3xl leading-none text-[var(--ink)]">{points}</span>
-      <span className="ch-label text-[9px] leading-none text-[var(--ink)]/60">prestige</span>
+    <div className="flex shrink-0 flex-col items-center" style={{ minWidth: Math.round(34 * k) }}>
+      <span className="ch-numeral leading-none text-[var(--ink)]" style={{ fontSize: Math.round(30 * k) }}>
+        {points}
+      </span>
+      <span className="ch-label leading-none text-[var(--ink)]/60" style={{ fontSize: Math.max(10, Math.round(10 * k)) }}>
+        prestige
+      </span>
     </div>
   );
 }
 
-/** A seat's identity: a coloured circle carrying just its first initial. Colour is keyed on
- *  seat index (see `lib/seatColour.ts`), not drawn from the name, so it survives a rename. */
+/** A seat's identity: a flat-coloured circle carrying just its first initial. Colour is keyed
+ *  on seat index (see `lib/seatColour.ts`), not drawn from the name, so it survives a rename.
+ *  Used by the chat log, game-over standings and the phone top bar - everywhere a seat's
+ *  identity shows up outside the opponent row/sheet, which use the wax-seal look (`WaxSeal`)
+ *  below instead. */
 export function SeatAvatar({ name, colour }: { readonly name: string; readonly colour: string }) {
   const initial = name.trim().charAt(0).toUpperCase() || "?";
   return (
     <span
       aria-hidden="true"
-      className="ch-numeral flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] text-[var(--cream)]"
+      className="ch-numeral flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] text-[var(--cream)]"
       style={{ background: colour }}
     >
       {initial}
@@ -58,12 +66,27 @@ export function SeatAvatar({ name, colour }: { readonly name: string; readonly c
   );
 }
 
-/** "11 cards · 1 noble" - the one-line summary of how far along a seat is. */
-export function CardsNobleLine({ cards, nobles }: { readonly cards: number; readonly nobles: number }) {
+/** A seat's identity on the opponent row and its details sheet: a wax-seal disc (radial red-wax
+ *  gradient + a pressed-in highlight ring) carrying the first initial, per
+ *  docs/OPPONENT_ROW_V2.md/reference/lib.py's `wax()`. `colour` is the same per-seat accent
+ *  `SeatAvatar` uses - here it's the gradient's mid-stop rather than a flat fill. */
+export function WaxSeal({ name, colour, size }: { readonly name: string; readonly colour: string; readonly size: number }) {
+  const initial = name.trim().charAt(0).toUpperCase() || "?";
   return (
-    <span className="ch-body text-[10px] text-[var(--ink)]/70">
-      {cards} card{cards === 1 ? "" : "s"}
-      {nobles > 0 ? ` · ${nobles} noble${nobles === 1 ? "" : "s"}` : ""}
+    <span
+      aria-hidden="true"
+      className="ch-heading grid shrink-0 place-items-center rounded-full"
+      style={{
+        width: size,
+        height: size,
+        background: `radial-gradient(circle at 35% 30%, #c0503f 0%, ${colour} 55%, #4e130c 100%)`,
+        boxShadow: `0 0 0 2px rgba(78,19,12,.5), 0 2px 3px rgba(0,0,0,.4), inset 0 0 0 ${Math.max(2, Math.round(size * 0.09))}px rgba(255,210,180,.18)`,
+        fontSize: Math.round(size * 0.5),
+        lineHeight: 1,
+        color: "#fbe9d2",
+      }}
+    >
+      {initial}
     </span>
   );
 }

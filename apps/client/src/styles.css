@@ -159,6 +159,29 @@
   }
 }
 
+/* DetailsSheet (docs/OPPONENT_ROW_V2.md): "fade + 8px slide from the right, 160ms ease-out".
+   The global reduced-motion rule above already neutralises both - no separate guard needed. */
+@keyframes sheet-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /*
  * The four type roles. Applied as classes rather than baked into every component's own
  * className string, so the scale lives in exactly one place.
@@ -593,6 +616,24 @@ button {
   container-type: size;
   aspect-ratio: 1;
   width: 100%;
+}
+
+/*
+ * On the board, the column's own `overflow-y-auto` was meant as a last-resort safety net, but a
+ * 4-player game's 5 nobles need more height than some real window sizes give the column -
+ * scrollbar back, when the actual fix is to let each tile shrink to fit instead of scrolling.
+ * Overriding the width-driven sizing above: `flex: 1 1 0%` on a column makes every tile's
+ * *height* share the column's real available space equally, and `width: auto` lets the square
+ * `aspect-ratio` compute width from that height instead of the other way around - so tiles only
+ * get smaller than the column's own width once there truly isn't room, rather than overflowing
+ * it. `max-width: 100%` is the backstop for the rare case the computed width would exceed the
+ * column anyway (e.g. only one or two nobles in a tall column).
+ */
+.board-nobles .noble-tile {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: auto;
+  max-width: 100%;
 }
 
 /*

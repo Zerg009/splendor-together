@@ -81,7 +81,7 @@ export class GameStore {
     return () => this.listeners.delete(listener);
   };
 
-  private patch(partial: Partial<ClientState>): void {
+  protected patch(partial: Partial<ClientState>): void {
     this.state = { ...this.state, ...partial };
     for (const listener of this.listeners) listener();
   }

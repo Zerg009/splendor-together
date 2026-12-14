@@ -12,8 +12,8 @@ import { EmptyCell } from "./rail/SeatPieces.js";
  * a dev-card or noble-tile, rather than a fixed pixel size that reads too small on a roomy board
  * and would overflow a cramped one.
  *
- * Exactly `YourSeat.tsx`'s own "gems in hand" recipe, not `rail/GemChip.tsx`'s coloured coin - a
- * user pointed at that row by name as the look to match: a thin ring on a dark recessed face, the
+ * Exactly `YourSeat.tsx`'s own "gems in hand" recipe - a user pointed at that row by name as the
+ * look to match: a thin ring on a dark recessed face, the
  * photographed stone sitting in it rather than a flat colour fill, the count on its own badge
  * riding the ring's outer corner rather than inset over the face. Unlike that row, the bank always
  * shows its badge, "0" included - a pile reading empty is exactly the information this column

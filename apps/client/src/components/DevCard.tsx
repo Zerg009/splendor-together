@@ -65,9 +65,14 @@ function Seal({ affordance }: { readonly affordance: CardAffordance }) {
 }
 
 /**
- * "Still need" replaces the seal once a card is out of reach *and* that's worth saying (the
- * same `dimmed` condition the painting itself desaturates for) - the one other corner badge a
- * card ever shows, so it and the seal never compete for the same spot.
+ * "Still need" replaces the seal whenever a card is out of reach - the one other corner badge a
+ * card ever shows, so it and the seal never compete for the same spot. Deliberately not gated on
+ * `dimmed` (unlike the painting's own desaturate): `dimmed` only triggers once `judging` does (at
+ * least one *other* card is buyable right now - see `affordanceOf`), which read as the badge
+ * "only showing on the first buyable card" to a user turning this preference on to see shortfalls
+ * generally, not just during a buy/buy comparison. `shortfall !== null` alone already implies the
+ * card is genuinely unaffordable (`missingGems` returns null once it isn't), so this never
+ * collides with `Seal`, which only ever renders for buyable/affordable.
  */
 function StillNeed({ theme, shortfall }: { readonly theme: ThemePack; readonly shortfall: Shortfall }) {
   const colours = GEM_COLORS.filter((c) => (shortfall.byColor[c] ?? 0) > 0);
@@ -251,7 +256,7 @@ export function DevCard({
             renders nothing for an unaffordable card on its own - no separate "badge disabled"
             branch needed. */}
         <div className="absolute bottom-[4cqh] right-[4cqh] z-[1]">
-          {showShortfallBadge && dimmed && shortfall !== null ? (
+          {showShortfallBadge && shortfall !== null ? (
             <StillNeed theme={theme} shortfall={shortfall} />
           ) : (
             <Seal affordance={affordance} />
@@ -419,18 +424,36 @@ export function EmptySlot() {
   return <div className="dev-card rounded-lg border-2 border-dashed border-white/20" />;
 }
 
-/** A reserved card belonging to another seat: face down, tier shown as dots, identity secret. */
-export function HiddenReservedCard({ theme, tier }: { readonly theme: ThemePack; readonly tier: Tier }) {
+/**
+ * A reserved card belonging to another seat: face down, tier shown as dots, identity secret.
+ *
+ * `width` replaced a fixed `h-7 w-5` once docs/OPPONENT_ROW_V2.md needed this same thumbnail at
+ * two more sizes (11px wide in the opponent row, 22px with a "tier III" caption in its details
+ * sheet) - the old fixed size's own 7:10 aspect (28/20) is kept exactly, just parametrized.
+ * `caption` adds that tier label underneath, for the sheet only.
+ */
+export function HiddenReservedCard({
+  theme,
+  tier,
+  width = 20,
+  caption = false,
+}: {
+  readonly theme: ThemePack;
+  readonly tier: Tier;
+  readonly width?: number;
+  readonly caption?: boolean;
+}) {
   const frame = theme.tiers[tier];
   const back = backArtUrl(tier);
-  return (
+  const height = Math.round(width * 1.4);
+  const card = (
     <div
       // Solid black border (was the tier's own frame colour) - once the real deck-back art
       // fills the thumbnail edge to edge, a tier-coloured border reads as part of that art
       // rather than as the card's own edge; a user asked for a solid outline specifically so
       // gem/card thumbnails never blend into whatever is behind them.
-      className="relative flex h-10 w-7 shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded border border-black"
-      style={{ background: frame.border }}
+      className="relative flex shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded border border-black"
+      style={{ width, height, background: frame.border }}
       title={`Tier ${frame.label} card, reserved`}
     >
       {/* The real deck-back art, same as `CardBack`/`DeckButton` use - a user asked for this
@@ -443,5 +466,12 @@ export function HiddenReservedCard({ theme, tier }: { readonly theme: ThemePack;
         ))}
       </div>
     </div>
+  );
+  if (!caption) return card;
+  return (
+    <span className="flex flex-col items-center gap-0.5">
+      {card}
+      <span className="ch-label text-[10px] text-[var(--ink)]/70">tier {frame.label}</span>
+    </span>
   );
 }

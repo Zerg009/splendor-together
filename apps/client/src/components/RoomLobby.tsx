@@ -68,7 +68,7 @@ export function RoomLobby({
         <div className="mb-4 flex gap-2">
           <button
             onClick={() => store.setReady(!(me?.ready ?? false))}
-            className="flex-1 rounded border border-stone-300 py-2 text-sm font-semibold text-stone-700"
+            className="flex-1 rounded border border-stone-300 py-2 text-sm font-semibold text-stone-700 transition-colors hover:border-stone-400 hover:bg-stone-50"
           >
             {me?.ready ? "Unready" : "I'm ready"}
           </button>
@@ -76,7 +76,7 @@ export function RoomLobby({
             <button
               onClick={() => store.startGame()}
               disabled={!canStart}
-              className="flex-1 rounded bg-emerald-700 py-2 text-sm font-semibold text-white disabled:opacity-40"
+              className="flex-1 rounded bg-emerald-700 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-40 disabled:hover:bg-emerald-700"
             >
               Start game
             </button>

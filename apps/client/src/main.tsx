@@ -2,6 +2,7 @@ import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.js";
+import { SeedBoard } from "./dev/SeedBoard.js";
 
 // Self-hosted via @fontsource rather than a runtime Google Fonts fetch - a blocked or slow
 // request there used to silently fall back to the system font, which is how "Alegreya
@@ -28,6 +29,10 @@ import "./styles.css";
 const container = document.getElementById("root");
 if (container === null) throw new Error("missing #root element");
 
+// `?seed=<name>` loads one of the committed test games (`src/dev/seeds/*.json`,
+// `scripts/gen-seeds.ts`) directly, no server or room needed - see `SeedBoard.tsx`.
+const seedName = new URLSearchParams(location.search).get("seed");
+
 createRoot(container).render(
   <StrictMode>
     {/* specs/11's reduced-motion note ("tokens.css already neutralises the keyframes; the
@@ -40,8 +45,6 @@ createRoot(container).render(
         without visiting each component individually. FlightLayer.tsx still needs its own
         handling on top of this - it skips creating a flight at all under reduced motion, which
         this wouldn't fix, since there is no animation left to reduce once none exists. */}
-    <MotionConfig reducedMotion="user">
-      <App />
-    </MotionConfig>
+    <MotionConfig reducedMotion="user">{seedName !== null ? <SeedBoard name={seedName} /> : <App />}</MotionConfig>
   </StrictMode>,
 );

@@ -48,13 +48,17 @@ export function Landing({ store, defaultName }: { readonly store: GameStore; rea
         <div className="mb-4 flex gap-1 rounded-lg bg-stone-100 p-1">
           <button
             onClick={() => setMode("create")}
-            className={`flex-1 rounded py-1.5 text-sm font-semibold ${mode === "create" ? "bg-white shadow" : "text-stone-500"}`}
+            className={`flex-1 rounded py-1.5 text-sm font-semibold transition-colors ${
+              mode === "create" ? "bg-white shadow" : "text-stone-500 hover:bg-white/60 hover:text-stone-700"
+            }`}
           >
             New game
           </button>
           <button
             onClick={() => setMode("join")}
-            className={`flex-1 rounded py-1.5 text-sm font-semibold ${mode === "join" ? "bg-white shadow" : "text-stone-500"}`}
+            className={`flex-1 rounded py-1.5 text-sm font-semibold transition-colors ${
+              mode === "join" ? "bg-white shadow" : "text-stone-500 hover:bg-white/60 hover:text-stone-700"
+            }`}
           >
             Join a game
           </button>
@@ -68,8 +72,10 @@ export function Landing({ store, defaultName }: { readonly store: GameStore; rea
                 <button
                   key={n}
                   onClick={() => setPlayerCount(n as 2 | 3 | 4)}
-                  className={`flex-1 rounded border py-2 text-sm font-semibold ${
-                    playerCount === n ? "border-emerald-600 bg-emerald-50 text-emerald-700" : "border-stone-300 text-stone-600"
+                  className={`flex-1 rounded border py-2 text-sm font-semibold transition-colors ${
+                    playerCount === n
+                      ? "border-emerald-600 bg-emerald-50 text-emerald-700"
+                      : "border-stone-300 text-stone-600 hover:border-stone-400 hover:bg-stone-50"
                   }`}
                 >
                   {n}
@@ -93,7 +99,7 @@ export function Landing({ store, defaultName }: { readonly store: GameStore; rea
         <button
           onClick={submit}
           disabled={!nameValid || (mode === "join" && roomCode.trim().length === 0)}
-          className="w-full rounded bg-emerald-700 py-2.5 font-semibold text-white disabled:opacity-40"
+          className="w-full rounded bg-emerald-700 py-2.5 font-semibold text-white transition-colors hover:bg-emerald-800 disabled:opacity-40 disabled:hover:bg-emerald-700"
         >
           {mode === "create" ? "Create room" : "Join room"}
         </button>

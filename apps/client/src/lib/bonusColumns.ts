@@ -5,6 +5,12 @@ import { GEM_COLORS, type Card, type GemColor } from "@splendor/engine";
 export const BAR_W = 52;
 export const BAR_H = Math.round(BAR_W / 0.7);
 
+/** Ceiling on how wide your own reserved/owned-card thumbnails are allowed to grow with the
+ *  rail's width - a user asked for these capped (and the room that frees up given to the
+ *  opponent cards instead) after an earlier round let them scale all the way up to the rail's
+ *  own width, which made `YourSeat` take most of the rail's height at normal widths. */
+export const MAX_OWN_CARD_W = 58;
+
 /** specs/09: "sorted highest prestige first, 7 per column; more cards add a new column to the
  *  right." Past this, a column stops growing and a sibling one takes the rest. */
 export const CARDS_PER_COLUMN = 7;

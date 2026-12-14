@@ -57,8 +57,15 @@ export function DialogShell({
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="fixed inset-0 z-30 flex items-center justify-center p-4"
-      style={{ background: "rgba(12, 6, 3, 0.55)" }}
+      // `position`/`zIndex` inline, not as `fixed`/`z-30` classes: this is rendered as a direct
+      // child of `.board-screen`, whose own `.board-screen > *` rule (styles.css) sets
+      // `position: relative; z-index: 1` at the same specificity as those Tailwind utilities -
+      // whichever happens to come later in the compiled stylesheet wins, so this silently
+      // rendered in normal document flow (shoved below the board, not overlaying it) depending
+      // on build/HMR state rather than consistently. The same gotcha, and the same fix, as the
+      // floating turn banner in ActionPrompt.tsx.
+      className="flex items-center justify-center p-4"
+      style={{ position: "fixed", inset: 0, zIndex: 30, background: "rgba(12, 6, 3, 0.55)" }}
     >
       <motion.div
         ref={dialogRef}
