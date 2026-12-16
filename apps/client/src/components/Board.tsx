@@ -665,7 +665,10 @@ export function Board({
         />
 
         {errorMessage !== null && (
-          <div className="ch-body fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded bg-[var(--oxblood)] px-4 py-2 text-sm text-[var(--cream)] shadow-lg">
+          <div
+            style={{ position: "fixed", zIndex: 50 }}
+            className="ch-body bottom-4 left-1/2 -translate-x-1/2 rounded bg-[var(--oxblood)] px-4 py-2 text-sm text-[var(--cream)] shadow-lg"
+          >
             {errorMessage}
             <button onClick={onDismissError} className="ml-3 underline">
               dismiss

@@ -263,7 +263,14 @@ export function FlightLayer({
   if (flights.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
+    // Inline, not Tailwind classes: `.board-screen > *` (styles.css) is unlayered and so beats
+    // every Tailwind utility, which would turn this into a zero-height relative box that clips
+    // every flight. Same gotcha as the turn banner in Board.tsx.
+    <div
+      className="pointer-events-none overflow-hidden"
+      style={{ position: "fixed", inset: 0, zIndex: 40 }}
+      aria-hidden="true"
+    >
       {flights.map((f) => (
         <FlightItem key={f.id} flight={f} theme={theme} onDone={onDone} />
       ))}

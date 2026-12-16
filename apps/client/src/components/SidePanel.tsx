@@ -55,7 +55,9 @@ export function SidePanel({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 z-30 bg-black/40"
+            // Inline position/z-index: `.board-screen > *` (unlayered) beats Tailwind utilities.
+            style={{ position: "fixed", inset: 0, zIndex: 30 }}
+            className="bg-black/40"
           />
           <motion.aside
             initial={{ x: "100%" }}
@@ -66,8 +68,8 @@ export function SidePanel({
             // handling on this element was otherwise winning the cascade and leaving it
             // `position: relative`, collapsing the drawer to its content size in the document
             // flow instead of a full-height panel pinned to the right edge.
-            style={{ position: "fixed", width: 400 }}
-            className="parchment-surface inset-y-0 right-0 z-40 flex max-w-full flex-col shadow-2xl"
+            style={{ position: "fixed", width: 400, zIndex: 40 }}
+            className="parchment-surface inset-y-0 right-0 flex max-w-full flex-col shadow-2xl"
           >
             <div className="flex items-center gap-1 border-b border-[var(--ink)]/15 p-2">
               <span className="ch-heading flex-1 px-2 text-sm text-[var(--ink)]">Log &amp; chat</span>
