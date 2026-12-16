@@ -1,3 +1,5 @@
+import type { PlayerView } from "@splendor/protocol";
+
 /**
  * The rail's own header - lifted verbatim out of `Board.tsx`, where it used to span the whole
  * screen above the board. The design puts it inside the rail instead, so it moves with the
@@ -5,21 +7,27 @@
  */
 export function RailHeader({
   roomCode,
-  round,
-  finalRound,
+  view,
+  names,
   unreadChat,
   onLeave,
   onOpenChat,
   onOpenMenu,
 }: {
   readonly roomCode: string | null;
-  readonly round: number;
-  readonly finalRound: boolean;
+  readonly view: PlayerView;
+  readonly names: readonly string[];
   readonly unreadChat: number;
   readonly onLeave: () => void;
   readonly onOpenChat: () => void;
   readonly onOpenMenu: () => void;
 }) {
+  // `config.playerCount - 1` is the fixed last seat every round already ends on (rules.ts's own
+  // `endTurn` only ever checks `state.active === lastSeat`), so this needs no new data from the
+  // server - it's been on the wire the whole time, just never surfaced.
+  const lastSeat = view.config.playerCount - 1;
+  const endsAfterName = names[lastSeat] ?? `Seat ${lastSeat}`;
+
   return (
     <header className="flex shrink-0 items-center gap-2">
       <button
@@ -33,10 +41,16 @@ export function RailHeader({
           Room {roomCode}
         </span>
       )}
-      <span className="shrink-0 text-xs text-white/60">
-        Round {round}
-        {finalRound ? " · final round" : ""}
-      </span>
+      {view.finalRound ? (
+        <span
+          className="ch-label min-w-0 truncate rounded bg-[var(--gilt-hi)]/25 px-1.5 py-0.5 text-[10px] text-[var(--gilt-hi)]"
+          title={`Round ${view.round + 1} · final round — ends after ${endsAfterName}'s turn`}
+        >
+          Round {view.round + 1} · final round — ends after {endsAfterName}'s turn
+        </span>
+      ) : (
+        <span className="shrink-0 text-xs text-white/60">Round {view.round + 1}</span>
+      )}
 
       <div className="min-w-0 flex-1" />
 

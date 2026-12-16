@@ -18,6 +18,7 @@ export function DialogShell({
   tone,
   header,
   maxWidthClassName = "max-w-md",
+  onClose,
   children,
 }: {
   readonly labelId: string;
@@ -25,6 +26,10 @@ export function DialogShell({
   /** The header band's own content (icon + text). Omit entirely for a bare gilt top rule. */
   readonly header?: ReactNode;
   readonly maxWidthClassName?: string;
+  /** Renders a dismiss button top-right when provided. Omit for the blocking dialogs (discard,
+   *  noble choice) - those are required actions with no way to cancel, same reasoning as the
+   *  missing Esc handler above. */
+  readonly onClose?: () => void;
   readonly children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -86,7 +91,19 @@ export function DialogShell({
         ) : (
           <div className="h-[3px] bg-[var(--gilt-hi)]" aria-hidden="true" />
         )}
-        <div className="parchment-surface ch-body p-4">{children}</div>
+        <div className="relative">
+          {onClose !== undefined && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="ch-label absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full text-sm text-[var(--ink)]/60 hover:bg-[var(--ink)]/10 hover:text-[var(--ink)]"
+            >
+              ✕
+            </button>
+          )}
+          <div className="parchment-surface ch-body p-4">{children}</div>
+        </div>
       </motion.div>
     </motion.div>
   );

@@ -10,7 +10,7 @@ import {
   totalTokens,
 } from "@splendor/engine";
 import type { PlayerView, SeatInfo } from "@splendor/protocol";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnchorProvider, AnchorRegistry } from "../lib/anchors.js";
 import { cardArtUrl, nobleArtUrl } from "../lib/artPack.js";
@@ -89,6 +89,8 @@ export function Board({
   // Derived once here rather than threaded as a second prop alongside `seats` - everything
   // downstream that only ever wanted a name still gets exactly that.
   const names = useMemo(() => seats.map((s) => s.name), [seats]);
+  const lastSeat = view.config.playerCount - 1;
+  const endsAfterName = names[lastSeat] ?? `Seat ${lastSeat}`;
 
   const [draft, setDraft] = useState<GemColor[]>([]);
   const [selection, setSelection] = useState<Selection>(null);
@@ -100,6 +102,11 @@ export function Board({
   // Purely cosmetic, purely client-side - persisted (lib/preferences.ts) rather than kept in
   // GameStore, which only ever holds real game state.
   const [showShortfallBadge, setShowShortfallBadge] = useState(loadShowShortfallBadge);
+  // Lets the game-over sheet be dismissed to inspect the finished board underneath - the game
+  // stays over either way, this just closes the summary. No reset effect needed: `onNewGame`
+  // always navigates away or reloads (see App.tsx/SeedBoard.tsx), so a fresh game always gets a
+  // fresh `Board` mount and this starts over at `false` on its own.
+  const [gameOverDismissed, setGameOverDismissed] = useState(false);
 
   // Clears the badge the moment the chat tab is actually open to be read, not merely opened.
   useEffect(() => {
@@ -122,6 +129,22 @@ export function Board({
     if (isMyTurn && !wasMyTurn.current) playTurnChime();
     wasMyTurn.current = isMyTurn;
   }, [isMyTurn]);
+
+  // A one-time "final round" announcement on the false -> true edge only (same shape as the
+  // turn chime above) - the persistent ambient version of this lives in RailHeader's own copy
+  // (visible the whole final round, not just the moment it starts); this is the "did you notice
+  // the game is about to end" flag a glance at the header alone can miss.
+  const wasFinalRound = useRef(view.finalRound);
+  const [showFinalRoundBanner, setShowFinalRoundBanner] = useState(false);
+  useEffect(() => {
+    if (view.finalRound && !wasFinalRound.current) {
+      setShowFinalRoundBanner(true);
+      const timer = setTimeout(() => setShowFinalRoundBanner(false), 3200);
+      wasFinalRound.current = view.finalRound;
+      return () => clearTimeout(timer);
+    }
+    wasFinalRound.current = view.finalRound;
+  }, [view.finalRound]);
 
   // specs/04-05's tablet-portrait and phone layouts are their own top-level compositions, not a
   // CSS reflow of the desktop one (see styles.css's `.tablet-board`/`.phone-board` comments) -
@@ -486,6 +509,26 @@ export function Board({
             </div>
           </div>
         )}
+        {/* Same `.board-screen > *` stacking gotcha as the turn banner above, same fix (inline
+            position/z-index). Unlike that banner, shown on every layout (phone/tablet included)
+            and gated on `showFinalRoundBanner` rather than a render condition - it's a one-time
+            announcement, not an ambient status (RailHeader's own copy is that, shown for the
+            whole final round in every layout's header already). */}
+        <div className="pointer-events-none left-0 right-0 top-7 flex justify-center" style={{ position: "fixed", zIndex: 45 }}>
+          <AnimatePresence>
+            {showFinalRoundBanner && (
+              <motion.div
+                initial={{ opacity: 0, y: -12, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.25 }}
+                className="ch-label rounded-full border border-dashed border-[var(--gilt-hi)] bg-black/80 px-5 py-2 text-sm text-[var(--gilt-hi)] shadow-lg"
+              >
+                Final round — ends after {endsAfterName}'s turn
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
         {/* -------------------------------------------------------------- board */}
         {isTablet ? (
           <TabletBoard
@@ -646,7 +689,7 @@ export function Board({
           />
         )}
 
-        {view.phase === "finished" && (
+        {view.phase === "finished" && !gameOverDismissed && (
           <GameOverScreen
             view={view}
             names={names}
@@ -655,6 +698,7 @@ export function Board({
               setSideTab("log");
               setPanelOpen(true);
             }}
+            onClose={() => setGameOverDismissed(true)}
           />
         )}
 

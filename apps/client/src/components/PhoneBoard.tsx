@@ -99,13 +99,16 @@ export function PhoneBoard({
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
 }) {
+  // See PlayerRail.tsx's own copy of this comment: `view.active` is never cleared once the
+  // game ends, so without this the last-active seat reads as "their turn" forever.
+  const gameOver = view.phase === "finished";
   return (
     <div className="phone-board">
       <div className="phone-topbar">
         <RailHeader
           roomCode={roomCode}
-          round={view.round + 1}
-          finalRound={view.finalRound}
+          view={view}
+          names={names}
           unreadChat={unreadChat}
           onLeave={onLeave}
           onOpenChat={onOpenChat}
@@ -115,7 +118,7 @@ export function PhoneBoard({
           {view.players
             .filter((p) => p.seat !== view.seat)
             .map((p) => (
-              <OpponentChip key={p.seat} player={p} name={names[p.seat] ?? `Seat ${p.seat}`} isActive={p.seat === view.active} />
+              <OpponentChip key={p.seat} player={p} name={names[p.seat] ?? `Seat ${p.seat}`} isActive={p.seat === view.active && !gameOver} />
             ))}
         </div>
         <ActionPrompt prompt={prompt} />
@@ -149,7 +152,7 @@ export function PhoneBoard({
           player={me}
           name={names[view.seat] ?? `Seat ${view.seat}`}
           theme={theme}
-          isActive={view.active === view.seat}
+          isActive={view.active === view.seat && !gameOver}
           targetPoints={view.config.targetPoints}
           maxTokens={view.config.maxTokens}
           maxReserved={view.config.maxReserved}

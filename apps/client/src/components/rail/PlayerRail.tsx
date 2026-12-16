@@ -68,13 +68,18 @@ export function PlayerRail({
   const [railRef, railWidth] = useElementWidth();
   const k = rowScale(railWidth);
   const sheet = useOpponentSheet(view, localSelectionActive);
+  // `view.active` stays pointed at whoever's turn ended the game (rules.ts's `endTurn` never
+  // clears it) - without this, that seat's row keeps reading as "their turn right now" (glow,
+  // "choosing" badge) forever after the game is actually over.
+  const gameOver = view.phase === "finished";
+  const isMyTurn = view.active === view.seat && !gameOver;
 
   return (
     <aside ref={railRef} className="board-rail flex min-h-0 flex-col gap-2">
       <RailHeader
         roomCode={roomCode}
-        round={view.round + 1}
-        finalRound={view.finalRound}
+        view={view}
+        names={names}
         unreadChat={unreadChat}
         onLeave={onLeave}
         onOpenChat={onOpenChat}
@@ -94,7 +99,7 @@ export function PlayerRail({
         {view.players
           .filter((p) => p.seat !== view.seat)
           .map((p) => {
-            const isActive = p.seat === view.active;
+            const isActive = p.seat === view.active && !gameOver;
             const isOpen = sheet.open !== null && sheet.open.seat === p.seat;
             return (
               // Keyed on whether this seat is the active one, so the CSS pulse restarts
@@ -116,14 +121,14 @@ export function PlayerRail({
 
       {me !== undefined && (
         <div
-          key={`you:${view.active === view.seat}`}
-          className={`flex min-h-0 grow shrink flex-col ${view.active === view.seat ? "turn-pop" : ""}`}
+          key={`you:${isMyTurn}`}
+          className={`flex min-h-0 grow shrink flex-col ${isMyTurn ? "turn-pop" : ""}`}
         >
           <YourSeat
             player={me}
             name={names[view.seat] ?? `Seat ${view.seat}`}
             theme={theme}
-            isActive={view.active === view.seat}
+            isActive={isMyTurn}
             targetPoints={view.config.targetPoints}
             maxTokens={view.config.maxTokens}
             maxReserved={view.config.maxReserved}

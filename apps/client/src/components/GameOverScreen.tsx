@@ -20,11 +20,15 @@ export function GameOverScreen({
   names,
   onNewGame,
   onOpenLog,
+  onClose,
 }: {
   readonly view: PlayerView;
   readonly names: readonly string[];
   readonly onNewGame: () => void;
   readonly onOpenLog: () => void;
+  /** Dismisses the dialog so the finished board can be inspected underneath - the game itself
+   *  stays over (there's no action left to take), this just gets the sheet out of the way. */
+  readonly onClose: () => void;
 }) {
   const winners = view.winners;
   const winnerNames = winners.map((seat) => names[seat] ?? `Seat ${seat}`);
@@ -43,7 +47,7 @@ export function GameOverScreen({
       : null;
 
   return (
-    <DialogShell labelId="game-over-title" tone="gilt-rule" maxWidthClassName="max-w-md">
+    <DialogShell labelId="game-over-title" tone="gilt-rule" maxWidthClassName="max-w-md" onClose={onClose}>
       <div className="text-center">
         <div aria-hidden="true" className="mb-2 text-3xl text-[var(--gilt-hi)]">
           ⛨
