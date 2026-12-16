@@ -385,7 +385,9 @@ export function Board({
           if (cardId === null) return <EmptySlot key={`empty-${tier}-${index}`} />;
           const card = cardById(cardId);
           const buyNow = canAct && buyableVisible(tier, index);
-          const selectable = canAct && (buyNow || reservableVisible(tier, index));
+          // Any card is selectable on your turn: one you can neither buy nor reserve (e.g. reserve full)
+          // still opens the action panel, which explains the shortfall and why Reserve is blocked.
+          const selectable = canAct;
           return (
             <DevCard
               key={cardId}

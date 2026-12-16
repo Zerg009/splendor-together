@@ -9,6 +9,9 @@ export interface ChatLine {
   readonly name: string;
   readonly text: string;
   readonly at: number;
+  /** A quick-chat phrase rather than typed chat. Client-local: the server only broadcasts
+   *  emotes live and never persists them, so a reconnect does not replay them. */
+  readonly emote?: true;
 }
 
 export interface EmoteEvent {
@@ -201,7 +204,19 @@ export class GameStore {
         });
         return;
       case "emoteMessage":
-        this.patch({ lastEmote: { seat: msg.seat, emote: msg.emote, at: msg.at } });
+        this.patch({
+          lastEmote: { seat: msg.seat, emote: msg.emote, at: msg.at },
+          chat: [
+            ...this.state.chat,
+            {
+              seat: msg.seat,
+              name: this.state.roomState?.seats[msg.seat]?.name ?? `Seat ${msg.seat + 1}`,
+              text: msg.emote,
+              at: msg.at,
+              emote: true as const,
+            },
+          ].slice(-MAX_CHAT_LINES),
+        });
         return;
       case "error":
         // An error while we have no seat means the resume attempt itself failed (e.g. the

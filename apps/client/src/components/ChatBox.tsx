@@ -40,7 +40,7 @@ export function ChatBox({
                 }`}
               >
                 {!mine && <p className="ch-label text-[10px] opacity-60">{line.name}</p>}
-                <p className="text-sm leading-snug">{line.text}</p>
+                <p className={line.emote === true ? "ch-label text-xs italic" : "text-sm leading-snug"}>{line.text}</p>
               </div>
             </div>
           );
