@@ -1,14 +1,15 @@
 import type { ThemePack } from "@splendor/art";
-import { GEM_COLORS, TOKEN_COLORS, cardById } from "@splendor/engine";
-import type { RedactedPlayer } from "@splendor/protocol";
-import { useState } from "react";
+import { cardById } from "@splendor/engine";
+import type { RedactedLogEntry, RedactedPlayer } from "@splendor/protocol";
+import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useAnchor } from "../../lib/anchors.js";
 import { cardArtUrl } from "../../lib/artPack.js";
 import { anchors } from "../../lib/flight.js";
 import { DevCard } from "../DevCard.js";
-import { GemImage } from "../GemIcon.js";
-import { CardTile } from "./CardTile.js";
-import { EmptyCell, ProgressRing } from "./SeatPieces.js";
+import { DetailsSheet } from "./DetailsSheet.js";
+import { ProgressRing } from "./SeatPieces.js";
+import { SeatLedger, type SeatPay } from "./SeatLedger.js";
 
 /**
  * `exactOptionalPropertyTypes` forbids handing an optional prop an explicit `undefined`, so a
@@ -23,6 +24,7 @@ function artProp(url: string | undefined): { readonly artUrl?: string } {
  *  the actual card is already covered by its own hover/focus preview below, so there's nothing
  *  lost by keeping the row itself compact. */
 const MAX_RESERVED_CARD_W = 40;
+
 
 /**
  * Your reserved cards as `maxReserved` slots side by side, each stretched to share the row's
@@ -43,6 +45,7 @@ function ReservedSlots({
   theme,
   maxReserved,
   reserveRef,
+  k,
   buyableReservedIds,
   selectedReservedId,
   onSelectReserved,
@@ -51,6 +54,7 @@ function ReservedSlots({
   readonly theme: ThemePack;
   readonly maxReserved: number;
   readonly reserveRef: (node: HTMLElement | null) => void;
+  readonly k: number;
   readonly buyableReservedIds: ReadonlySet<string>;
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
@@ -59,7 +63,7 @@ function ReservedSlots({
   const mine = player.reserved.flatMap((r) => (r.hidden ? [] : [r.cardId]));
 
   return (
-    <div ref={reserveRef} className="relative flex w-full justify-end gap-1.5">
+    <div ref={reserveRef} className="relative flex justify-end" style={{ gap: Math.round(5 * k) }}>
       {Array.from({ length: maxReserved }, (_, i) => {
         const cardId = mine[i];
         if (cardId === undefined) {
@@ -67,16 +71,16 @@ function ReservedSlots({
             <span
               key={`empty-${i}`}
               aria-hidden="true"
-              className="block flex-1 rounded border border-dashed border-[var(--cream)]/30"
-              style={{ aspectRatio: "7 / 10", maxWidth: MAX_RESERVED_CARD_W }}
+              className="block shrink-0 rounded border border-dashed border-[var(--cream)]/30"
+              style={{ aspectRatio: "7 / 10", width: Math.round(MAX_RESERVED_CARD_W * k) }}
             />
           );
         }
         return (
           <div
             key={cardId}
-            className="flex-1"
-            style={{ aspectRatio: "7 / 10", maxWidth: MAX_RESERVED_CARD_W }}
+            className="shrink-0"
+            style={{ aspectRatio: "7 / 10", width: Math.round(MAX_RESERVED_CARD_W * k) }}
             onMouseEnter={() => setPreview(cardId)}
             onMouseLeave={() => setPreview((c) => (c === cardId ? null : c))}
             onFocus={() => setPreview(cardId)}
@@ -108,25 +112,22 @@ function ReservedSlots({
 }
 
 /**
- * Your own seat in the rail - the expanded density: a progress ring toward the target prestige,
- * your reserved slots, your gems in hand (all six colours, always), and your bonuses as one
- * `CardTile` chip per colour - the same component, and the same plain colour-and-count treatment,
- * `Ledger.tsx` already draws for every opponent. This replaced an earlier version that stacked
- * the actual owned cards into columns (one per colour, overflowing into siblings past 7 deep):
- * a genuinely unbounded shape - up to ~90 owned cards possible - that kept growing the seat's own
- * height with no ceiling, which is what tripped the internal scrollbar a user kept hitting even
- * after the surrounding rows were made `shrink-0` (see this file's own history before this
- * comment, in git blame, for the sizing-math attempts that still couldn't avoid it). A fixed-size
- * chip sidesteps the problem rather than chasing ever-smaller stacking math: `player.bonuses[c]`
- * is already the exact count that mattered, and the count is all a `CardTile` ever needed.
+ * Your own seat (docs/YOUR_SEAT_V2.md): a header (prestige ring, name, reserved slots) over a
+ * `SeatLedger` - one paper tile per colour for cards owned, one coin per colour for gems in hand,
+ * and a "=" row of what you can pay. A fixed height at any card count: the old version stacked
+ * owned cards per colour and grew until the rail scrolled. Per-colour detail lives in the same
+ * floating `DetailsSheet` the opponent rows use, opened from the "details" button.
  *
- * Claims all three of this seat's flight anchors itself (`tokens`, `tableau`, `reserve`),
- * passing ref callbacks down to `ReservedSlots` rather than letting it claim its own.
+ * Claims all three of this seat's flight anchors itself (`tokens`, `tableau`, `reserve`).
+ * `pay` is the payment preview for a card selected to buy (null otherwise).
  */
 export function YourSeat({
   player,
   name,
   theme,
+  k = 1,
+  log,
+  pay,
   isActive,
   targetPoints,
   maxTokens,
@@ -138,6 +139,10 @@ export function YourSeat({
   readonly player: RedactedPlayer;
   readonly name: string;
   readonly theme: ThemePack;
+  /** The rail's own scale (1 at a 420px rail); tablet and phone use 1. */
+  readonly k?: number;
+  readonly log: readonly RedactedLogEntry[];
+  readonly pay: SeatPay | null;
   readonly isActive: boolean;
   readonly targetPoints: number;
   readonly maxTokens: number;
@@ -150,38 +155,29 @@ export function YourSeat({
   const tableauAnchor = useAnchor(anchors.tableau(player.seat));
   const reserveAnchor = useAnchor(anchors.reserve(player.seat));
 
-  const heldTokens = TOKEN_COLORS.reduce((n, c) => n + player.tokens[c], 0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const seatRef = useRef<HTMLDivElement>(null);
+  const detailsBtn = useRef<HTMLButtonElement | null>(null);
 
   return (
     <div
-      // The wrapper in `PlayerRail.tsx` lets this seat shrink below its natural content height
-      // when the action panel below needs the room (see that file's own comment). Every row here
-      // is `shrink-0` and none of them grow with how much you own (bonuses are a fixed-size chip
-      // per colour, not a stack of the actual cards - see this component's own docblock), so the
-      // whole seat now has a fixed, bounded natural height instead of needing to scroll internally.
-      className={`player-seat leather-panel flex h-full min-h-0 flex-col gap-3 rounded-lg p-3 transition ${
-        isActive ? "leather-panel--active" : ""
-      }`}
+      ref={seatRef}
+      className={`player-seat leather-panel flex min-h-0 flex-col rounded-lg transition ${isActive ? "leather-panel--active" : ""}`}
+      style={{ gap: Math.round(12 * k), padding: `${Math.round(16 * k)}px ${Math.round(16 * k)}px ${Math.round(14 * k)}px` }}
     >
-      <div className="flex shrink-0 items-start justify-between gap-3">
-        <div className="flex shrink-0 items-center gap-2">
-          <ProgressRing value={player.points} target={targetPoints} />
-          <div className="flex flex-col gap-0.5">
-            <span className="ch-heading text-base text-[var(--cream)]">
-              {name} <span className="ch-label text-[10px] text-[var(--gilt)]">you</span>
-            </span>
-            <span className="ch-body text-[11px] text-[var(--cream)]/70">
-              {player.purchased.length} card{player.purchased.length === 1 ? "" : "s"}
-              {player.nobles.length > 0 ? ` · ${player.nobles.length} noble${player.nobles.length === 1 ? "" : "s"}` : " · no nobles yet"}
-            </span>
-          </div>
+      <div className="flex shrink-0 items-center" style={{ gap: Math.round(12 * k) }}>
+        <ProgressRing value={player.points} target={targetPoints} size={Math.round(64 * k)} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="ch-heading text-[var(--cream)]" style={{ fontSize: Math.round(22 * k), fontWeight: 800, lineHeight: 1 }}>
+            {name} <span className="ch-label text-[var(--gilt-hi)]" style={{ fontSize: Math.max(10, Math.round(12 * k)) }}>you</span>
+          </span>
+          <span className="ch-body text-[var(--cream-2)]" style={{ fontSize: Math.max(11, Math.round(13.5 * k)) }}>
+            {player.purchased.length} card{player.purchased.length === 1 ? "" : "s"} · {player.nobles.length} noble
+            {player.nobles.length === 1 ? "" : "s"}
+          </span>
         </div>
-
-        {/* `flex-1` - without it this column only ever claimed as much width as its own
-            content needed, leaving most of the row empty once the reserved cards below
-            stopped being a small fixed size and started sizing from the room they're given. */}
-        <div className="flex flex-1 flex-col items-end gap-0.5">
-          <span className="ch-label text-[10px] text-[var(--cream)]/60">
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <span className="ch-label text-[var(--cream)]/70" style={{ fontSize: Math.max(10, Math.round(11 * k)) }}>
             reserved {player.reserved.length} / {maxReserved}
           </span>
           <ReservedSlots
@@ -189,6 +185,7 @@ export function YourSeat({
             theme={theme}
             maxReserved={maxReserved}
             reserveRef={reserveAnchor}
+            k={k}
             buyableReservedIds={buyableReservedIds}
             selectedReservedId={selectedReservedId}
             onSelectReserved={onSelectReserved}
@@ -196,59 +193,42 @@ export function YourSeat({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center justify-between border-t border-[var(--cream)]/20 pt-2">
-        <span className="ch-label text-[10px] text-[var(--cream)]/60">gems in hand</span>
-        {/* specs/09: plain below the limit, a gilt "at the limit" pill at exactly `maxTokens`,
-            an oxblood "return N" pill over it - the limit is a discard trigger, not just a
-            count, so the state it's in is worth a stronger signal than the bare number once
-            it's no longer just informational. */}
-        {heldTokens > maxTokens ? (
-          <span className="ch-numeral flex items-center gap-1 rounded-full bg-[var(--oxblood)] px-2 py-0.5 text-[11px] text-[var(--cream)]">
-            <span aria-hidden="true">⚠</span>
-            {heldTokens} / {maxTokens} · return {heldTokens - maxTokens}
-          </span>
-        ) : heldTokens === maxTokens ? (
-          <span className="ch-numeral rounded-full bg-[var(--gilt)] px-2 py-0.5 text-[11px] text-[var(--ink)]">
-            {heldTokens} / {maxTokens} · at the limit
-          </span>
-        ) : (
-          <span className="ch-numeral text-xs text-[var(--cream)]/80">
-            {heldTokens} / {maxTokens}
-          </span>
-        )}
-      </div>
-      {/* A user found the old layout (a small gem image and an even smaller number both
-          crammed inside the same circle) "weird" and asked for the gem to fill the circle, with
-          the count sitting beside it - which in turn put the count outside the circle entirely
-          and, with six columns (5 gems + gold) each a circle-plus-badge wide, pushed the last
-          column off the edge of the rail. The count now overlaps the gem circle's own corner
-          instead of sitting beside it: back on the circle per the user's reference image, and
-          narrow enough again that all six columns fit. */}
-      <div ref={tokensAnchor} className="flex shrink-0 items-center justify-between gap-1">
-        {TOKEN_COLORS.map((c) => (
-          <span key={c} className="relative flex h-14 w-14 shrink-0 items-center justify-center">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--cream-2)]/40 bg-black/15 shadow-inner">
-              {player.tokens[c] > 0 ? <GemImage theme={theme} color={c} size={48} /> : <EmptyCell round size={40} />}
-            </span>
-            {player.tokens[c] > 0 && (
-              // A badge - cream background, gilt ring - overlapping the gem circle's
-              // bottom-right corner, per the reference image's own poker-chip count badge.
-              <span className="ch-numeral absolute -bottom-1 -right-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--gilt)] bg-[var(--parchment)] text-xs text-[var(--ink)]">
-                {player.tokens[c]}
-              </span>
-            )}
-          </span>
-        ))}
-      </div>
+      <div className="h-px shrink-0 bg-[var(--cream)]/15" />
 
-      <div className="flex shrink-0 flex-col gap-1 border-t border-[var(--cream)]/20 pt-2">
-        <span className="ch-label text-[10px] text-[var(--cream)]/60">bonuses · cards you own</span>
-        <div ref={tableauAnchor} className="flex items-center justify-between gap-1">
-          {GEM_COLORS.map((c) => (
-            <CardTile key={c} theme={theme} color={c} count={player.bonuses[c]} width={44} height={52} />
-          ))}
-        </div>
-      </div>
+      <SeatLedger
+        player={player}
+        theme={theme}
+        k={k}
+        maxTokens={maxTokens}
+        pay={pay}
+        tokensRef={tokensAnchor}
+        tableauRef={tableauAnchor}
+        detailsRef={(node) => {
+          detailsBtn.current = node;
+        }}
+        onDetails={() => setDetailsOpen((o) => !o)}
+        detailsOpen={detailsOpen}
+      />
+
+      {/* Portalled to the body: the seat's own panel/pulse styling creates a containing block,
+          which would turn the sheet's `position: fixed` into "fixed to the seat" and clip it. */}
+      {detailsOpen && seatRef.current !== null && createPortal(
+        <DetailsSheet
+          self
+          player={player}
+          name={name}
+          theme={theme}
+          k={k}
+          log={log}
+          anchor={seatRef.current.getBoundingClientRect()}
+          excludeNode={detailsBtn.current}
+          focusCloseOnMount={false}
+          onClose={() => setDetailsOpen(false)}
+          onMouseEnter={() => undefined}
+          onMouseLeave={() => undefined}
+        />,
+        document.body,
+      )}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import type { SeatPay } from "./SeatLedger.js";
 import type { ThemePack } from "@splendor/art";
 import type { ReactNode } from "react";
 import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
@@ -43,6 +44,7 @@ export function PlayerRail({
   onOpenChat,
   onOpenMenu,
   buyableReservedIds,
+  pay,
   selectedReservedId,
   onSelectReserved,
   localSelectionActive,
@@ -58,6 +60,8 @@ export function PlayerRail({
   readonly onOpenChat: () => void;
   readonly onOpenMenu: () => void;
   readonly buyableReservedIds: ReadonlySet<string>;
+  /** Payment preview for the selected card, shown on your seat's ledger. */
+  readonly pay: SeatPay | null;
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
   /** True while the local player has a card/deck mid-selection on the board - one of
@@ -128,6 +132,9 @@ export function PlayerRail({
             player={me}
             name={names[view.seat] ?? `Seat ${view.seat}`}
             theme={theme}
+            k={k}
+            log={view.log}
+            pay={pay}
             isActive={isMyTurn}
             targetPoints={view.config.targetPoints}
             maxTokens={view.config.maxTokens}

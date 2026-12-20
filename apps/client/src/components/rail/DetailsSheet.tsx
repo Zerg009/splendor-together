@@ -54,6 +54,7 @@ function CoinGlyph({ diameter }: { readonly diameter: number }) {
  * content never drifts out of sync between the two.
  */
 export function DetailsSheet({
+  self = false,
   player,
   name,
   theme,
@@ -66,6 +67,8 @@ export function DetailsSheet({
   onMouseEnter,
   onMouseLeave,
 }: {
+  /** Your own seat (docs/YOUR_SEAT_V2.md): same sheet, but the reserved footer reads "in your seat". */
+  readonly self?: boolean;
   readonly player: RedactedPlayer;
   readonly name: string;
   readonly theme: ThemePack;
@@ -124,7 +127,7 @@ export function DetailsSheet({
         // outside-click close, which leaves focus wherever it already was. `excludeNode` is the
         // row's wrapper div (see `PlayerRail`/`TabletBoard`), not focusable itself - the actual
         // `<button>` inside it is.
-        excludeNode?.querySelector<HTMLElement>("button")?.focus();
+        (excludeNode instanceof HTMLButtonElement ? excludeNode : excludeNode?.querySelector<HTMLElement>("button"))?.focus();
       }
     }
     document.addEventListener("keydown", onDocKeyDown);
@@ -202,7 +205,7 @@ export function DetailsSheet({
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="ch-heading grid shrink-0 place-items-center rounded-[8px]"
+          className="ch-heading grid shrink-0 cursor-pointer place-items-center rounded-[8px] transition hover:bg-[var(--ink)]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--gilt-dk)]"
           style={{ width: Math.max(36, Math.round(36 * k)), height: Math.max(36, Math.round(36 * k)), boxShadow: "inset 0 0 0 1px rgba(122,90,34,.45)", color: "var(--ink)" }}
         >
           ×
@@ -292,7 +295,7 @@ export function DetailsSheet({
       <div className="flex items-end" style={{ gap: Math.round(16 * k), paddingTop: Math.round(10 * k), borderTop: "1px solid rgba(122,90,34,.3)" }}>
         <div className="flex flex-col gap-1.5">
           <span className="ch-label text-[var(--ink-2)]" style={{ fontSize: fs(11) }}>
-            reserved · hidden
+            {self ? "reserved · in your seat" : "reserved · hidden"}
           </span>
           <div className="flex" style={{ gap: Math.round(8 * k) }}>
             {player.reserved.length > 0 ? (

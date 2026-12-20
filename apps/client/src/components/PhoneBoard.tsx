@@ -1,3 +1,4 @@
+import type { SeatPay } from "./rail/SeatLedger.js";
 import type { ThemePack } from "@splendor/art";
 import type { GemColor, Tier } from "@splendor/engine";
 import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
@@ -70,6 +71,7 @@ export function PhoneBoard({
   prompt,
   actionPanel,
   buyableReservedIds,
+  pay,
   selectedReservedId,
   onSelectReserved,
 }: {
@@ -96,6 +98,8 @@ export function PhoneBoard({
   readonly prompt: TurnPrompt;
   readonly actionPanel: ReactNode;
   readonly buyableReservedIds: ReadonlySet<string>;
+  /** Payment preview for the selected card, shown on your seat's ledger. */
+  readonly pay: SeatPay | null;
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
 }) {
@@ -152,6 +156,8 @@ export function PhoneBoard({
           player={me}
           name={names[view.seat] ?? `Seat ${view.seat}`}
           theme={theme}
+          log={view.log}
+          pay={pay}
           isActive={view.active === view.seat && !gameOver}
           targetPoints={view.config.targetPoints}
           maxTokens={view.config.maxTokens}

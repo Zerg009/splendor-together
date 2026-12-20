@@ -1,3 +1,4 @@
+import type { SeatPay } from "./rail/SeatLedger.js";
 import type { ThemePack } from "@splendor/art";
 import {
   GEM_COLORS,
@@ -329,11 +330,19 @@ export function Board({
     names,
   );
 
+  const selectedActions = buildSelectedActions();
+  // The ledger's payment preview: the coins this purchase would spend and the colour it would add,
+  // read off the same payment the action panel's "you pay" line shows.
+  const seatPay: SeatPay | null =
+    selectedActions !== null && selectedActions.payment !== null
+      ? { spend: selectedActions.payment, gain: selectedActions.card.bonus }
+      : null;
+
   const actionPanel = (
     <ActionCard
       theme={theme}
       prompt={prompt}
-      selected={buildSelectedActions()}
+      selected={selectedActions}
       draft={draft}
       onClearDraft={() => setDraft([])}
       canPass={canAct && legal.canPass}
@@ -557,6 +566,7 @@ export function Board({
             marketNode={marketNode}
             actionPanel={actionPanel}
             buyableReservedIds={buyableReservedIds}
+            pay={seatPay}
             selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
             onSelectReserved={(cardId: string) => {
               if (canAct) setSelection({ kind: "reserved", cardId });
@@ -589,6 +599,7 @@ export function Board({
             prompt={prompt}
             actionPanel={actionPanel}
             buyableReservedIds={buyableReservedIds}
+            pay={seatPay}
             selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
             onSelectReserved={(cardId: string) => {
               if (canAct) setSelection({ kind: "reserved", cardId });
@@ -635,6 +646,7 @@ export function Board({
               }}
               onOpenMenu={() => setPanelOpen(true)}
               buyableReservedIds={buyableReservedIds}
+            pay={seatPay}
               selectedReservedId={selection?.kind === "reserved" ? selection.cardId : null}
               onSelectReserved={(cardId: string) => {
                 if (canAct) setSelection({ kind: "reserved", cardId });

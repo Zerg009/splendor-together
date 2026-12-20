@@ -1,3 +1,4 @@
+import type { SeatPay } from "./rail/SeatLedger.js";
 import type { ThemePack } from "@splendor/art";
 import type { GemColor } from "@splendor/engine";
 import type { PlayerView, RedactedPlayer } from "@splendor/protocol";
@@ -34,6 +35,7 @@ export function TabletBoard({
   marketNode,
   actionPanel,
   buyableReservedIds,
+  pay,
   selectedReservedId,
   onSelectReserved,
   localSelectionActive,
@@ -56,6 +58,8 @@ export function TabletBoard({
   readonly marketNode: ReactNode;
   readonly actionPanel: ReactNode;
   readonly buyableReservedIds: ReadonlySet<string>;
+  /** Payment preview for the selected card, shown on your seat's ledger. */
+  readonly pay: SeatPay | null;
   readonly selectedReservedId: string | null;
   readonly onSelectReserved: (cardId: string) => void;
   readonly localSelectionActive: boolean;
@@ -147,6 +151,8 @@ export function TabletBoard({
               player={me}
               name={names[view.seat] ?? `Seat ${view.seat}`}
               theme={theme}
+              log={view.log}
+              pay={pay}
               isActive={view.active === view.seat && !gameOver}
               targetPoints={view.config.targetPoints}
               maxTokens={view.config.maxTokens}

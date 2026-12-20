@@ -5,7 +5,7 @@ import { CardTile } from "./CardTile.js";
 import { GemCoin } from "./GemCoin.js";
 
 /** A tiny paper-card glyph, aria-hidden - repeats row 1's legend ("this row is cards"). */
-function CardGlyph({ height }: { readonly height: number }) {
+export function CardGlyph({ height }: { readonly height: number }) {
   return (
     <span
       aria-hidden="true"
@@ -23,7 +23,7 @@ function CardGlyph({ height }: { readonly height: number }) {
 }
 
 /** A tiny gold-coin glyph, aria-hidden - repeats row 2's legend ("this row is gems"). */
-function CoinGlyph({ diameter }: { readonly diameter: number }) {
+export function CoinGlyph({ diameter }: { readonly diameter: number }) {
   return (
     <span
       aria-hidden="true"
