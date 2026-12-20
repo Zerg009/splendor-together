@@ -37,7 +37,7 @@ export function RailHeader({
         &larr; Leave
       </button>
       {roomCode !== null && (
-        <span className="ch-label shrink-0 rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70">
+        <span className="ch-label min-w-0 truncate rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70">
           Room {roomCode}
         </span>
       )}

@@ -895,12 +895,22 @@ button {
   gap: 0.5rem;
 }
 
-/* specs/05: cards 79x111. Same idea as the old `<768px` fallback this replaces (a literal
-   height, with width following from `.dev-card`'s own `aspect-ratio: 7/10`) rather than the
-   market's `cqh`-driven formula, which has nothing to size itself against in a plain scrolling
-   row. 111 x 0.7 = 77.7, close enough to the spec's 79 that it isn't worth a second override. */
-.phone-card-row .dev-card {
-  height: 111px;
+/* specs/05 asks for 79x111 cards, which is what a ~390px phone happens to give four across.
+   A literal size clips the fourth card on any narrower screen (and wastes the room on a wider
+   one), so the cards share the row instead: each takes an equal slice (`flex: 1 1 0`), height
+   follows from `.dev-card`'s own 7:10 ratio, and everything inside scales with it (the card is
+   its own `cqh` container). `max-width` keeps a landscape or tablet-ish phone from blowing the
+   cards up; the row centres whatever is left. `min-width: 0` lets a slice shrink below its
+   content's intrinsic width, which a flex item otherwise refuses to do. */
+.phone-card-row {
+  justify-content: center;
+}
+
+.phone-card-row > .dev-card {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 7.5rem;
+  height: auto;
 }
 
 .phone-dock {
