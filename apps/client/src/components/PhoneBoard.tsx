@@ -6,25 +6,45 @@ import type { ReactNode } from "react";
 import type { TurnPrompt } from "../lib/turnPrompt.js";
 import { seatColour } from "../lib/seatColour.js";
 import { ActionPrompt } from "./ActionPrompt.js";
+import { DetailsSheet } from "./rail/DetailsSheet.js";
 import { RailHeader } from "./rail/RailHeader.js";
 import { SeatAvatar } from "./rail/SeatPieces.js";
+import { useOpponentSheet } from "./rail/useOpponentSheet.js";
 import { YourSeat } from "./rail/YourSeat.js";
 import { TokenBank } from "./TokenBank.js";
 
-/** One opponent, reduced to a chip: wax-seal initial, name, prestige. specs/05: "tapping one
- *  opens that opponent's full detail as a sheet" is its own proposed-not-drawn behaviour, so
- *  this is a plain display chip rather than a button that would do nothing yet. */
-function OpponentChip({ player, name, isActive }: { readonly player: RedactedPlayer; readonly name: string; readonly isActive: boolean }) {
+/** One opponent, reduced to a chip: wax-seal initial, name, prestige. Tapping it opens that
+ *  opponent's details as a bottom sheet (`DetailsSheet`'s own phone variant) - the same cards,
+ *  gems and "can pay" table the desktop rail's rows open. The 44px minimum height is the touch
+ *  target. */
+function OpponentChip({
+  player,
+  name,
+  isActive,
+  isOpen,
+  onOpen,
+}: {
+  readonly player: RedactedPlayer;
+  readonly name: string;
+  readonly isActive: boolean;
+  readonly isOpen: boolean;
+  readonly onOpen: (event: { readonly detail: number }) => void;
+}) {
   return (
-    <div
-      className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 ${
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={isOpen}
+      aria-label={`${name}, ${player.points} prestige. Show details`}
+      onClick={onOpen}
+      className={`flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 transition active:bg-white/15 ${
         isActive ? "border-[var(--candle)] bg-[var(--candle)]/15" : "border-white/15 bg-white/5"
-      }`}
+      } ${isOpen ? "ring-2 ring-[var(--gilt-hi)]" : ""}`}
     >
       <SeatAvatar name={name} colour={seatColour(player.seat)} />
       <span className="ch-body truncate text-sm font-semibold text-white/90">{name}</span>
       <span className="ch-numeral text-sm text-white/70">{player.points}</span>
-    </div>
+    </button>
   );
 }
 
@@ -106,6 +126,9 @@ export function PhoneBoard({
   // See PlayerRail.tsx's own copy of this comment: `view.active` is never cleared once the
   // game ends, so without this the last-active seat reads as "their turn" forever.
   const gameOver = view.phase === "finished";
+  // Tap-only: `useOpponentSheet`'s hover-peek is gated on a hover-capable pointer, so on a phone
+  // only the chip's click opens it. Nothing here starts a card selection that should close it.
+  const sheet = useOpponentSheet(view, false);
   return (
     <div className="phone-board">
       <div className="phone-topbar">
@@ -122,11 +145,34 @@ export function PhoneBoard({
           {view.players
             .filter((p) => p.seat !== view.seat)
             .map((p) => (
-              <OpponentChip key={p.seat} player={p} name={names[p.seat] ?? `Seat ${p.seat}`} isActive={p.seat === view.active && !gameOver} />
+              <div key={p.seat} ref={sheet.registerRow(p.seat)} className="shrink-0">
+                <OpponentChip
+                  player={p}
+                  name={names[p.seat] ?? `Seat ${p.seat}`}
+                  isActive={p.seat === view.active && !gameOver}
+                  isOpen={sheet.open !== null && sheet.open.seat === p.seat}
+                  onOpen={sheet.onRowClick(p.seat)}
+                />
+              </div>
             ))}
         </div>
         <ActionPrompt prompt={prompt} />
       </div>
+
+      {sheet.open !== null && sheet.openPlayer !== undefined && sheet.anchorRect !== null && (
+        <DetailsSheet
+          player={sheet.openPlayer}
+          name={names[sheet.open.seat] ?? `Seat ${sheet.open.seat}`}
+          theme={theme}
+          k={1}
+          log={view.log}
+          anchor={sheet.anchorRect}
+          excludeNode={sheet.openNode}
+          focusCloseOnMount={sheet.open.focusClose}
+          onClose={sheet.close}
+          {...sheet.sheetHoverHandlers}
+        />
+      )}
 
       <div className="phone-baize">
         <div className="phone-nobles-row">

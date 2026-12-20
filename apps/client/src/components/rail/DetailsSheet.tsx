@@ -13,7 +13,9 @@ import { GemCoin } from "./GemCoin.js";
 import { WaxSeal } from "./SeatPieces.js";
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-const PHONE_QUERY = "(max-width: 600px)";
+// Matches `Board.tsx`'s `isPhone` (<768px), so the bottom-sheet variant is used exactly where the
+// phone board is - the old 600px cutoff left 601-767px phones with the desktop floating card.
+const PHONE_QUERY = "(max-width: 767px)";
 
 function CardGlyph({ height }: { readonly height: number }) {
   return (
@@ -341,8 +343,14 @@ export function DetailsSheet({
         }}
       >
         <div
-          className="parchment-surface absolute inset-x-0 bottom-0 flex flex-col"
+          className="parchment-surface flex flex-col"
           style={{
+            // Inline, not Tailwind's `absolute`: `.parchment-surface` sets `position: relative`
+            // at the same specificity and wins, which pinned this sheet to the top of the screen.
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
             borderTopLeftRadius: 16,
             borderTopRightRadius: 16,
             padding: "10px 16px 16px",
